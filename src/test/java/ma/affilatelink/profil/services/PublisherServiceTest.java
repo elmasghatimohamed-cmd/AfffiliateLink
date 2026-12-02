@@ -12,6 +12,7 @@ import ma.affilatelink.profil.services.implementation.PublisherServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -26,16 +27,20 @@ class PublisherServiceTest {
 
     private PublisherRepository publisherRepository;
     private ProfileRepository profileRepository;
+    private PasswordEncoder passwordEncoder;
     private PublisherService publisherService;
 
     @BeforeEach
     void setUp() {
         publisherRepository = mock(PublisherRepository.class);
         profileRepository = mock(ProfileRepository.class);
+        passwordEncoder = mock(PasswordEncoder.class);
+        when(passwordEncoder.encode(any())).thenReturn("encoded-password");
 
         publisherService = new PublisherServiceImpl(
                 publisherRepository,
-                profileRepository
+                profileRepository,
+                passwordEncoder
         );
     }
 
@@ -67,6 +72,8 @@ class PublisherServiceTest {
         Publisher publisherToSave = captor.getValue();
 
         assertEquals(request.email(), publisherToSave.getEmail());
+        assertEquals("encoded-password", publisherToSave.getPasswordHash());
+        verify(passwordEncoder).encode(request.password());
         assertEquals(request.firstname(), publisherToSave.getFirstname());
         assertEquals(request.lastname(), publisherToSave.getLastname());
         assertEquals(request.niche(), publisherToSave.getNiche());
@@ -146,7 +153,8 @@ class PublisherServiceTest {
                 "Doe",
                 Niche.TECH,
                 "Tech blogger",
-                "France"
+                "France",
+                "Passw0rd!"
         );
 
         Publisher secondPublisher = createPublisher(
@@ -283,7 +291,8 @@ class PublisherServiceTest {
                 "El Masghati",
                 Niche.BEAUTY,
                 "Content creator",
-                "Morocco"
+                "Morocco",
+                "Passw0rd!"
         );
     }
 

@@ -9,6 +9,7 @@ import ma.affilatelink.profil.entities.Publisher;
 import ma.affilatelink.profil.repositories.ProfileRepository;
 import ma.affilatelink.profil.repositories.PublisherRepository;
 import ma.affilatelink.profil.services.PublisherService;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,6 +23,7 @@ public class PublisherServiceImpl implements PublisherService {
 
     private final PublisherRepository publisherRepository;
     private final ProfileRepository profileRepository;
+    private final PasswordEncoder passwordEncoder;
 
     @Override
     @Transactional
@@ -40,7 +42,8 @@ public class PublisherServiceImpl implements PublisherService {
                 request.niche(),
                 request.bio(),
                 request.country(),
-                request.email()
+                request.email(),
+                passwordEncoder.encode(request.password())
         );
 
         publisher = publisherRepository.save(publisher);

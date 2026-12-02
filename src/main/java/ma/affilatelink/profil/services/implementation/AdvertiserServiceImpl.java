@@ -9,6 +9,7 @@ import ma.affilatelink.profil.dto.AdvertiserResponse;
 import ma.affilatelink.profil.entities.Advertiser;
 import ma.affilatelink.profil.repositories.AdvertiserRepository;
 import ma.affilatelink.profil.services.AdvertiserService;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,6 +23,7 @@ public class AdvertiserServiceImpl implements AdvertiserService {
 
     private final AdvertiserRepository advertiserRepository;
     private final ProfileRepository profileRepository;
+    private final PasswordEncoder passwordEncoder;
 
     @Override
     @Transactional
@@ -38,7 +40,8 @@ public class AdvertiserServiceImpl implements AdvertiserService {
                 request.companyName(),
                 request.sector(),
                 request.website(),
-                request.email()
+                request.email(),
+                passwordEncoder.encode(request.password())
         );
 
         advertiser = advertiserRepository.save(advertiser);

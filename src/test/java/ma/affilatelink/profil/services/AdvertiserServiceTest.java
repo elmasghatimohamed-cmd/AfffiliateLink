@@ -11,6 +11,7 @@ import ma.affilatelink.profil.services.implementation.AdvertiserServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -24,16 +25,20 @@ class AdvertiserServiceTest {
 
     private AdvertiserRepository advertiserRepository;
     private ProfileRepository profileRepository;
+    private PasswordEncoder passwordEncoder;
     private AdvertiserService advertiserService;
 
     @BeforeEach
     void setUp() {
         advertiserRepository = mock(AdvertiserRepository.class);
         profileRepository = mock(ProfileRepository.class);
+        passwordEncoder = mock(PasswordEncoder.class);
+        when(passwordEncoder.encode(any())).thenReturn("encoded-password");
 
         advertiserService = new AdvertiserServiceImpl(
                 advertiserRepository,
-                profileRepository
+                profileRepository,
+                passwordEncoder
         );
     }
 
@@ -62,6 +67,8 @@ class AdvertiserServiceTest {
         Advertiser advertiserToSave = captor.getValue();
 
         assertEquals(request.email(), advertiserToSave.getEmail());
+        assertEquals("encoded-password", advertiserToSave.getPasswordHash());
+        verify(passwordEncoder).encode(request.password());
         assertEquals(request.companyName(), advertiserToSave.getCompanyName());
         assertEquals(request.sector(), advertiserToSave.getSector());
         assertEquals(request.website(), advertiserToSave.getWebsite());
@@ -130,7 +137,8 @@ class AdvertiserServiceTest {
                 "second@test.com",
                 "Second Company",
                 "Technology",
-                "https://second-company.com"
+                "https://second-company.com",
+                "Passw0rd!"
         );
 
         Advertiser secondAdvertiser = createAdvertiser(
@@ -247,7 +255,8 @@ class AdvertiserServiceTest {
                 "advertiser@test.com",
                 "First Company",
                 "Retail",
-                "https://first-company.com"
+                "https://first-company.com",
+                "Passw0rd!"
         );
     }
 

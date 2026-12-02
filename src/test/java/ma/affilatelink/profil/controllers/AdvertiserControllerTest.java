@@ -163,7 +163,8 @@ class AdvertiserControllerTest {
                 "advertiser@test.com",
                 "First Company",
                 "Retail",
-                "https://first-company.com"
+                "https://first-company.com",
+                "Passw0rd!"
         );
     }
 

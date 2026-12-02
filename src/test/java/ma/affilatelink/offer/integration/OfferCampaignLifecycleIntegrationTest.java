@@ -88,7 +88,8 @@ class OfferCampaignLifecycleIntegrationTest {
                         "Lifecycle Test Company",
                         "TECH",
                         "https://example.com",
-                        "lifecycle-" + uniqueId + "@example.com"
+                        "lifecycle-" + uniqueId + "@example.com",
+                "$2a$10$testHashForUnitTestsOnly000000000000000000000000000000"
                 )
         );
 
