@@ -1,0 +1,8 @@
+security:
+  jwt:
+    secret: dGVzdC1zZWNyZXQtZm9yLWFmZmlsaWF0ZWxpbmstdGVzdHMtMzJi
+
+app:
+  admin:
+    email: admin@test.local
+    password: Admin1234!
