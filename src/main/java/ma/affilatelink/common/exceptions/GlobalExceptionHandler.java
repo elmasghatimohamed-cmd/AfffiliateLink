@@ -81,9 +81,9 @@ public class GlobalExceptionHandler {
     }
 
 
-    @ExceptionHandler(InvalidCredentialsException.class)
-    public ResponseEntity<ApiResponse> handleInvalidCredentials(
-            InvalidCredentialsException exception,
+    @ExceptionHandler({InvalidCredentialsException.class, InvalidRefreshTokenException.class})
+    public ResponseEntity<ApiResponse> handleUnauthorized(
+            RuntimeException exception,
             HttpServletRequest request
     ) {
         return buildError(HttpStatus.UNAUTHORIZED, exception.getMessage(), request);

@@ -2,14 +2,17 @@ package ma.affilatelink.security.auth;
 
 import ma.affilatelink.common.exceptions.AccountNotActiveException;
 import ma.affilatelink.common.exceptions.InvalidCredentialsException;
+import ma.affilatelink.common.exceptions.InvalidRefreshTokenException;
 import ma.affilatelink.profil.api.ProfileApi;
 import ma.affilatelink.profil.api.ProfileCredentials;
 import ma.affilatelink.profil.api.Role;
 import ma.affilatelink.security.auth.dto.LoginRequest;
 import ma.affilatelink.security.auth.dto.LoginResponse;
+import ma.affilatelink.security.auth.dto.RefreshTokenRequest;
 import ma.affilatelink.security.token.AccessTokenService;
 import ma.affilatelink.security.token.IssuedAccessToken;
 import ma.affilatelink.security.token.IssuedRefreshToken;
+import ma.affilatelink.security.token.RefreshToken;
 import ma.affilatelink.security.token.RefreshTokenService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -124,5 +127,51 @@ class AuthServiceTest {
 
         assertThatThrownBy(() -> authService.login(new LoginRequest(EMAIL, PASSWORD)))
                 .isInstanceOf(InvalidCredentialsException.class);
+    }
+
+    @Test
+    void refreshWithValidTokenReturnsNewPairInSameFamily() {
+        UUID family = UUID.randomUUID();
+        RefreshToken current = new RefreshToken(7L, "hash", family, Instant.now(), Instant.now().plusSeconds(3600));
+        ProfileCredentials account = account(Role.PUBLISHER, true);
+        when(refreshTokenService.consume("old-refresh")).thenReturn(Optional.of(current));
+        when(profileApi.findCredentialsById(7L)).thenReturn(Optional.of(account));
+        when(accessTokenService.issue(account)).thenReturn(new IssuedAccessToken("new-access", 900));
+        when(refreshTokenService.issue(7L, family))
+                .thenReturn(new IssuedRefreshToken("new-refresh", family, Instant.now()));
+
+        LoginResponse response = authService.refresh(new RefreshTokenRequest("old-refresh"));
+
+        assertThat(response.accessToken()).isEqualTo("new-access");
+        assertThat(response.refreshToken()).isEqualTo("new-refresh");
+        assertThat(response.tokenType()).isEqualTo("Bearer");
+    }
+
+    @Test
+    void refreshWithUnknownExpiredOrRevokedTokenIsRejected() {
+        when(refreshTokenService.consume("bad")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> authService.refresh(new RefreshTokenRequest("bad")))
+                .isInstanceOf(InvalidRefreshTokenException.class)
+                .hasMessage("Invalid refresh token");
+        verify(accessTokenService, never()).issue(any());
+    }
+
+    @Test
+    void refreshForInactiveAccountIsForbidden() {
+        RefreshToken current = new RefreshToken(7L, "hash", UUID.randomUUID(), Instant.now(), Instant.now().plusSeconds(3600));
+        when(refreshTokenService.consume("old-refresh")).thenReturn(Optional.of(current));
+        when(profileApi.findCredentialsById(7L)).thenReturn(Optional.of(account(Role.PUBLISHER, false)));
+
+        assertThatThrownBy(() -> authService.refresh(new RefreshTokenRequest("old-refresh")))
+                .isInstanceOf(AccountNotActiveException.class);
+        verify(refreshTokenService, never()).issue(anyLong(), any());
+    }
+
+    @Test
+    void logoutRevokesTheSession() {
+        authService.logout(new RefreshTokenRequest("raw"));
+
+        verify(refreshTokenService).revokeFamily("raw");
     }
 }

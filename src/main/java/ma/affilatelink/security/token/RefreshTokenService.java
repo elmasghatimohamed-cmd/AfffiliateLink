@@ -13,6 +13,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.HexFormat;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -42,6 +43,23 @@ public class RefreshTokenService {
         repository.save(new RefreshToken(profileId, hash(rawToken), familyId, now, expiresAt));
 
         return new IssuedRefreshToken(rawToken, familyId, expiresAt);
+    }
+
+    @Transactional
+    public Optional<RefreshToken> consume(String rawToken) {
+        Instant now = clock.instant();
+        return repository.findByTokenHash(hash(rawToken))
+                .filter(token -> token.isActive(now))
+                .map(token -> {
+                    token.revoke(now);
+                    return token;
+                });
+    }
+
+    @Transactional
+    public void revokeFamily(String rawToken) {
+        repository.findByTokenHash(hash(rawToken))
+                .ifPresent(token -> repository.revokeFamily(token.getFamilyId(), clock.instant()));
     }
 
     static String hash(String rawToken) {

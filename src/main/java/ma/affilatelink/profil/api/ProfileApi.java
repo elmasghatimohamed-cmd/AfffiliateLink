@@ -46,4 +46,11 @@ public class ProfileApi {
                 .map(p -> new ProfileCredentials(p.getId(), p.getEmail(), p.getPasswordHash(),
                         p.getRole(), p.isActive(), p.getTokenVersion()));
     }
+
+    @Transactional(readOnly = true)
+    public Optional<ProfileCredentials> findCredentialsById(Long profileId) {
+        return profileRepository.findById(profileId)
+                .map(p -> new ProfileCredentials(p.getId(), p.getEmail(), p.getPasswordHash(),
+                        p.getRole(), p.isActive(), p.getTokenVersion()));
+    }
 }

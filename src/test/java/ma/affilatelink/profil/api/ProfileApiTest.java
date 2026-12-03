@@ -46,4 +46,15 @@ class ProfileApiTest {
         assertTrue(profileApi.findCredentials("  ").isEmpty());
         assertTrue(profileApi.findCredentials(null).isEmpty());
     }
+
+    @Test
+    void findCredentialsByIdMapsTheProfile() {
+        Publisher publisher = new Publisher("Ali", "Test", Niche.TECH, "Bio", "Morocco", "pub@test.com", "hash");
+        when(profileRepository.findById(7L)).thenReturn(Optional.of(publisher));
+        when(profileRepository.findById(99L)).thenReturn(Optional.empty());
+
+        assertEquals(Role.PUBLISHER, profileApi.findCredentialsById(7L).orElseThrow().role());
+        assertFalse(profileApi.findCredentialsById(7L).orElseThrow().active());
+        assertTrue(profileApi.findCredentialsById(99L).isEmpty());
+    }
 }

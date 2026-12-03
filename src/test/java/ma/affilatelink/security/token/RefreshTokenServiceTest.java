@@ -7,6 +7,7 @@ import org.mockito.ArgumentCaptor;
 
 import java.time.*;
 import java.time.temporal.ChronoUnit;
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -78,5 +79,51 @@ class RefreshTokenServiceTest {
         ArgumentCaptor<RefreshToken> captor = ArgumentCaptor.forClass(RefreshToken.class);
         verify(repository, atLeastOnce()).save(captor.capture());
         return captor.getValue();
+    }
+
+    @Test
+    void consumeRevokesAnActiveToken() {
+        RefreshToken token = new RefreshToken(42L, RefreshTokenService.hash("raw"), UUID.randomUUID(),
+                now, now.plus(Duration.ofDays(7)));
+        when(repository.findByTokenHash(RefreshTokenService.hash("raw"))).thenReturn(Optional.of(token));
+
+        assertThat(service.consume("raw")).contains(token);
+        assertThat(token.getRevokedAt()).isEqualTo(now);
+    }
+
+    @Test
+    void consumeRefusesExpiredRevokedOrUnknownTokens() {
+        RefreshToken expired = new RefreshToken(42L, "h1", UUID.randomUUID(),
+                now.minus(Duration.ofDays(8)), now.minus(Duration.ofDays(1)));
+        RefreshToken revoked = new RefreshToken(42L, "h2", UUID.randomUUID(), now, now.plus(Duration.ofDays(7)));
+        revoked.revoke(now);
+        when(repository.findByTokenHash(RefreshTokenService.hash("expired"))).thenReturn(Optional.of(expired));
+        when(repository.findByTokenHash(RefreshTokenService.hash("revoked"))).thenReturn(Optional.of(revoked));
+        when(repository.findByTokenHash(RefreshTokenService.hash("unknown"))).thenReturn(Optional.empty());
+
+        assertThat(service.consume("expired")).isEmpty();
+        assertThat(service.consume("revoked")).isEmpty();
+        assertThat(service.consume("unknown")).isEmpty();
+    }
+
+    @Test
+    void revokeFamilyRevokesTheWholeSession() {
+        UUID family = UUID.randomUUID();
+        RefreshToken token = new RefreshToken(42L, RefreshTokenService.hash("raw"), family,
+                now, now.plus(Duration.ofDays(7)));
+        when(repository.findByTokenHash(RefreshTokenService.hash("raw"))).thenReturn(Optional.of(token));
+
+        service.revokeFamily("raw");
+
+        verify(repository).revokeFamily(family, now);
+    }
+
+    @Test
+    void revokeFamilyIgnoresUnknownToken() {
+        when(repository.findByTokenHash(anyString())).thenReturn(Optional.empty());
+
+        service.revokeFamily("unknown");
+
+        verify(repository, never()).revokeFamily(any(), any());
     }
 }
