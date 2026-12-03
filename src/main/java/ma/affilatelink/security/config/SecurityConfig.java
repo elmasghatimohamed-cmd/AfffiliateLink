@@ -60,6 +60,15 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/refresh").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/logout").permitAll()
+                        .requestMatchers(HttpMethod.PATCH, "/api/admin/profiles/*/status").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/offers").hasRole("ADVERTISER")
+                        .requestMatchers(HttpMethod.PUT, "/api/offers/*").hasRole("ADVERTISER")
+                        .requestMatchers(HttpMethod.POST, "/api/offres/*/campaigns").hasRole("ADVERTISER")
+                        .requestMatchers(HttpMethod.PATCH, "/api/campaigns/*/status").hasRole("ADVERTISER")
+                        .requestMatchers(HttpMethod.GET, "/api/publishers", "/api/publishers/*")
+                                .hasAnyRole("ADVERTISER", "ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/offers", "/api/offers/*", "/api/campaigns",
+                                "/api/advertisers", "/api/advertisers/*").authenticated()
                         .anyRequest().denyAll())
                 .exceptionHandling(e -> e
                         .authenticationEntryPoint(authenticationEntryPoint)
