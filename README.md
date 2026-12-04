@@ -74,13 +74,15 @@ Protected routes expect `Authorization: Bearer <accessToken>`.
 
 ### Role matrix
 
-| Route | ADVERTISER | PUBLISHER | ADMIN |
-|---|:---:|:---:|:---:|
-| `POST /api/offers`, `PUT /api/offers/{id}` | ✅ (own offers) | ❌ | ❌ |
-| `POST /api/offres/{id}/campaigns`, `PATCH /api/campaigns/{id}/status` | ✅ (own offers) | ❌ | ❌ |
-| `GET /api/offers`, `/api/offers/{id}`, `/api/campaigns`, `/api/advertisers`, `/api/advertisers/{id}` | ✅ | ✅ | ✅ |
-| `GET /api/publishers`, `/api/publishers/{id}` | ✅ | ❌ | ✅ |
-| `PATCH /api/admin/profiles/{id}/status` | ❌ | ❌ | ✅ |
+| Route | Allowed roles |
+|---|---|
+| `POST /api/offers`, `PUT /api/offers/{id}` | ADVERTISER, on its own offers only |
+| `POST /api/offres/{id}/campaigns`, `PATCH /api/campaigns/{id}/status` | ADVERTISER, on its own offers only |
+| `GET /api/offers`, `/api/offers/{id}`, `/api/campaigns`, `/api/advertisers`, `/api/advertisers/{id}` | Any authenticated user |
+| `GET /api/publishers`, `/api/publishers/{id}` | ADVERTISER, ADMIN |
+| `PATCH /api/admin/profiles/{id}/status` | ADMIN |
+
+Any other route or method is denied (`403` when authenticated, `401` otherwise).
 
 **Data ownership**: the owner of an offer or campaign is always the authenticated user (token `sub`).
 An `advertiserId` sent in the request body is ignored; modifying another advertiser's offer or campaign returns `403`.
