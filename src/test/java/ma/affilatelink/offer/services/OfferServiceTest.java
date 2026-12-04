@@ -11,6 +11,9 @@ import ma.affilatelink.offer.repositories.OfferSpecifications;
 import ma.affilatelink.offer.services.implementation.OfferServiceImpl;
 import ma.affilatelink.offer.repositories.TagRepository;
 import ma.affilatelink.profil.api.ProfileApi;
+import ma.affilatelink.profil.api.Role;
+import ma.affilatelink.offer.dto.CampaignResponse;
+import ma.affilatelink.offer.enums.CampaignStatus;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -34,6 +37,8 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class OfferServiceTest {
+
+    private static final Viewer ADMIN = new Viewer(1L, Role.ADMIN);
 
     @Mock
     private OfferRepository offerRepository;
@@ -150,7 +155,7 @@ class OfferServiceTest {
         when(offerRepository.findById(1L)).thenReturn(Optional.of(offer));
         when(offerMapper.toResponse(offer)).thenReturn(response);
 
-        OfferResponse result = offerService.getOfferById(1L);
+        OfferResponse result = offerService.getOfferById(ADMIN, 1L);
 
         assertSame(response, result);
         verify(offerRepository).findById(1L);
@@ -163,7 +168,7 @@ class OfferServiceTest {
 
         assertThrows(
                 NoSuchElementException.class,
-                () -> offerService.getOfferById(99L)
+                () -> offerService.getOfferById(ADMIN, 99L)
         );
 
         verifyNoInteractions(offerMapper);
@@ -182,6 +187,7 @@ class OfferServiceTest {
         when(offerMapper.toResponse(offer)).thenReturn(response);
 
         Page<OfferResponse> result = offerService.searchOffers(
+                ADMIN,
                 "TECH",
                 1L,
                 "Java",
@@ -209,6 +215,7 @@ class OfferServiceTest {
         )).thenReturn(Page.empty(pageable));
 
         Page<OfferResponse> result = offerService.searchOffers(
+                ADMIN,
                 "TECH",
                 null,
                 null,
@@ -245,5 +252,30 @@ class OfferServiceTest {
                 () -> offerService.updateOffer(2L, 10L, mock(UpdateOfferRequest.class)));
         verify(offerRepository, never()).save(any());
         verifyNoInteractions(offerMapper);
+    }
+
+    // SEC-03 / US-07 : les campagnes incluses dans une offre suivent la règle de visibilité
+
+    @Test
+    void campaignsIncludedInAnOfferAreFilteredForTheViewer() {
+        CampaignResponse active = campaign(1L, CampaignStatus.ACTIVE);
+        CampaignResponse draft = campaign(2L, CampaignStatus.DRAFT);
+        OfferResponse full = new OfferResponse(1L, 1L, "Java Course", "A course about Java",
+                "https://example.com/java", "TECH", null, Set.of(), List.of(active, draft));
+        when(offerRepository.findById(1L)).thenReturn(Optional.of(offer));
+        when(offerMapper.toResponse(offer)).thenReturn(full);
+
+        assertEquals(List.of(active, draft),
+                offerService.getOfferById(new Viewer(1L, Role.ADVERTISER), 1L).campaigns());
+        assertEquals(List.of(),
+                offerService.getOfferById(new Viewer(2L, Role.ADVERTISER), 1L).campaigns());
+        assertEquals(List.of(active),
+                offerService.getOfferById(new Viewer(7L, Role.PUBLISHER), 1L).campaigns());
+        assertEquals(List.of(active, draft),
+                offerService.getOfferById(ADMIN, 1L).campaigns());
+    }
+
+    private static CampaignResponse campaign(Long id, CampaignStatus status) {
+        return new CampaignResponse(id, "Campaign " + id, null, null, null, null, null, status, 1L);
     }
 }

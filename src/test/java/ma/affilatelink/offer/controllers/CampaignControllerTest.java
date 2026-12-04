@@ -9,6 +9,9 @@ import ma.affilatelink.offer.services.CampaignService;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import ma.affilatelink.offer.services.Viewer;
+import ma.affilatelink.profil.api.Role;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.AfterEach;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,6 +35,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest(CampaignController.class)
 class CampaignControllerTest {
 
+    private static final Viewer VIEWER = new Viewer(10L, Role.ADVERTISER);
+
     @Autowired
     private MockMvc mockMvc;
 
@@ -44,7 +49,8 @@ class CampaignControllerTest {
     @BeforeEach
     void authenticateAdvertiser() {
         SecurityContextHolder.getContext().setAuthentication(
-                new UsernamePasswordAuthenticationToken("10", null, List.of()));
+                new UsernamePasswordAuthenticationToken("10", null,
+                        List.of(new SimpleGrantedAuthority("ROLE_ADVERTISER"))));
     }
 
     @AfterEach
@@ -100,7 +106,7 @@ class CampaignControllerTest {
     void shouldReturnAllCampaignsWhenStatusIsNotProvided()
             throws Exception {
 
-        when(campaignService.getCampaigns(null))
+        when(campaignService.getCampaigns(VIEWER, null))
                 .thenReturn(List.of(createCampaignResponse()));
 
         mockMvc.perform(get("/api/campaigns"))
@@ -108,14 +114,14 @@ class CampaignControllerTest {
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].name").value("Spring Promotion"));
 
-        verify(campaignService).getCampaigns(null);
+        verify(campaignService).getCampaigns(VIEWER, null);
     }
 
     @Test
     void shouldReturnAllCampaignsWhenStatusIsBlank()
             throws Exception {
 
-        when(campaignService.getCampaigns(null))
+        when(campaignService.getCampaigns(VIEWER, null))
                 .thenReturn(List.of());
 
         mockMvc.perform(get("/api/campaigns")
@@ -123,14 +129,14 @@ class CampaignControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(0));
 
-        verify(campaignService).getCampaigns(null);
+        verify(campaignService).getCampaigns(VIEWER, null);
     }
 
     @Test
     void shouldFilterCampaignsUsingCaseInsensitiveStatus()
             throws Exception {
 
-        when(campaignService.getCampaigns(CampaignStatus.ACTIVE))
+        when(campaignService.getCampaigns(VIEWER, CampaignStatus.ACTIVE))
                 .thenReturn(List.of(createCampaignResponse()));
 
         mockMvc.perform(get("/api/campaigns")
@@ -138,7 +144,7 @@ class CampaignControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1));
 
-        verify(campaignService).getCampaigns(CampaignStatus.ACTIVE);
+        verify(campaignService).getCampaigns(VIEWER, CampaignStatus.ACTIVE);
     }
 
     @Test

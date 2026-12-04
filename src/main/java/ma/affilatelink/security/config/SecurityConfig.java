@@ -5,12 +5,18 @@ import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import jakarta.servlet.DispatcherType;
 import ma.affilatelink.security.error.RestAccessDeniedHandler;
 import ma.affilatelink.security.error.RestAuthenticationEntryPoint;
+import ma.affilatelink.profil.api.ProfileApi;
 import ma.affilatelink.security.token.AccessTokenTypeValidator;
+import ma.affilatelink.security.token.AccountStateValidator;
 import ma.affilatelink.security.token.TokenClaims;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
+import org.springframework.security.authorization.AuthorityAuthorizationManager;
+import org.springframework.security.authorization.AuthorizationDecision;
+import org.springframework.security.authorization.AuthorizationManager;
+import org.springframework.security.authorization.AuthorizationManagers;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -26,6 +32,7 @@ import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
 
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
@@ -65,8 +72,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.PUT, "/api/offers/*").hasRole("ADVERTISER")
                         .requestMatchers(HttpMethod.POST, "/api/offres/*/campaigns").hasRole("ADVERTISER")
                         .requestMatchers(HttpMethod.PATCH, "/api/campaigns/*/status").hasRole("ADVERTISER")
-                        .requestMatchers(HttpMethod.GET, "/api/publishers", "/api/publishers/*")
-                                .hasAnyRole("ADVERTISER", "ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/publishers").hasAnyRole("ADVERTISER", "ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/publishers/{id}").access(staffOrPublisherSelf())
                         .requestMatchers(HttpMethod.GET, "/api/offers", "/api/offers/*", "/api/campaigns",
                                 "/api/advertisers", "/api/advertisers/*").authenticated()
                         .anyRequest().denyAll())
@@ -82,15 +89,31 @@ public class SecurityConfig {
 
 
     @Bean
-    JwtDecoder jwtDecoder() {
+    JwtDecoder jwtDecoder(ProfileApi profileApi) {
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(signingKey)
                 .macAlgorithm(MacAlgorithm.HS256)
                 .build();
         decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
                 JwtValidators.createDefault(),
-                new AccessTokenTypeValidator()
+                new AccessTokenTypeValidator(),
+                new AccountStateValidator(profileApi)
         ));
         return decoder;
+    }
+
+    static AuthorizationManager<RequestAuthorizationContext> staffOrPublisherSelf() {
+        AuthorizationManager<RequestAuthorizationContext> staff =
+                AuthorityAuthorizationManager.hasAnyRole("ADVERTISER", "ADMIN");
+        AuthorizationManager<RequestAuthorizationContext> publisherSelf = (authentication, context) -> {
+            var caller = authentication.get();
+            boolean allowed = caller != null
+                    && caller.isAuthenticated()
+                    && caller.getAuthorities().stream()
+                            .anyMatch(authority -> "ROLE_PUBLISHER".equals(authority.getAuthority()))
+                    && caller.getName().equals(context.getVariables().get("id"));
+            return new AuthorizationDecision(allowed);
+        };
+        return AuthorizationManagers.anyOf(staff, publisherSelf);
     }
 
     @Bean

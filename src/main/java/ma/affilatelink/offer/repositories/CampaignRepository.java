@@ -17,6 +17,8 @@ public interface CampaignRepository extends JpaRepository<Campaign, Long> {
             CampaignStatus status
     );
 
+    List<Campaign> findByOffer_AdvertiserId(Long advertiserId);
+
     List<Campaign> findByOffer_AdvertiserIdAndStatus(
             Long advertiserId,
             CampaignStatus status

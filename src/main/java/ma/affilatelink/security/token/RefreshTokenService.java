@@ -47,13 +47,11 @@ public class RefreshTokenService {
 
     @Transactional
     public Optional<RefreshToken> consume(String rawToken) {
-        Instant now = clock.instant();
-        return repository.findByTokenHash(hash(rawToken))
-                .filter(token -> token.isActive(now))
-                .map(token -> {
-                    token.revoke(now);
-                    return token;
-                });
+        String tokenHash = hash(rawToken);
+        if (repository.consumeIfActive(tokenHash, clock.instant()) != 1) {
+            return Optional.empty();
+        }
+        return repository.findByTokenHash(tokenHash);
     }
 
     @Transactional

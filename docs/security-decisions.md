@@ -73,9 +73,9 @@ Sprint sécurité (AFS) — ticket AFS-20. Chaque décision suit la méthode : c
 - Génération : 32 octets `SecureRandom`, encodés en Base64url, renvoyés au client.
 - Stockage : uniquement le hash SHA-256 (valeur à forte entropie, recherche par égalité nécessaire ; BCrypt reste réservé aux mots de passe).
 - Table `refresh_token` : `id`, `profile_id` (FK → profile.id), `token_hash` (unique), `family_id`, `expires_at`, `revoked_at`, `created_at`.
-- Rotation atomique : `UPDATE … SET revoked_at = now() WHERE token_hash = ? AND revoked_at IS NULL AND expires_at > now()` ; 0 ligne → 401, 1 ligne → nouveau token (+7 jours) dans la même famille.
+- Rotation atomique : `UPDATE … SET revoked_at = now() WHERE token_hash = ? AND revoked_at IS NULL AND expires_at > now()` ; 0 ligne → 401, 1 ligne → nouveau token (+7 jours) dans la même famille. Implémentation : `RefreshTokenRepository.consumeIfActive`, appelé par `RefreshTokenService.consume` dans la transaction de `AuthService.refresh` (consommation et émission du nouveau couple dans la même transaction). Sous PostgreSQL (READ COMMITTED), une requête concurrente attend le verrou de ligne puis met à jour 0 ligne. Vérifié par les tests unitaires de `RefreshTokenService` (0 ligne mise à jour → refus).
 - `family_id` prépare la détection de réutilisation (AFS-32, optionnelle) sans changer le schéma.
-- Suspension : `security` écoute `ProfileSuspended` et révoque les refresh tokens du profil (AFS-57).
+- Suspension : `security` écoute `ProfileSuspended` et révoque les refresh tokens du profil (`SuspendedProfileTokenRevoker`, voir décision n°7).
 
 ---
 
@@ -88,9 +88,11 @@ Sprint sécurité (AFS) — ticket AFS-20. Chaque décision suit la méthode : c
 - **Rôles centralisés au niveau URL + propriété dans les services** — retenue.
 
 **Décision**
-- Rôles : matrice rôle × route centralisée dans la `SecurityFilterChain` (`authorizeHttpRequests`), testée par AFS-48 / AFS-49.
-- Propriété : vérifiée dans les services de `offer` à partir du `sub` du token ; en cas de violation, `AccessDeniedException` → 403. Tout `advertiserId` fourni par le client pour désigner un propriétaire est ignoré (un `advertiserId` reste admis comme simple filtre de recherche sur `GET /api/offers`).
+- Rôles : matrice rôle × route centralisée dans la `SecurityFilterChain` (`authorizeHttpRequests`).
+- Propriété : vérifiée dans les services de `offer` à partir du `sub` du token ; en cas de violation, `ResourceOwnershipException` (module `common`) → 403 par le `GlobalExceptionHandler` (une `AccessDeniedException` levée dans un service ne passe pas par l'`ExceptionTranslationFilter`, voir décision n°6). Tout `advertiserId` fourni par le client pour désigner un propriétaire est ignoré (un `advertiserId` reste admis comme simple filtre de recherche sur `GET /api/offers`).
 - Refus par défaut : `anyRequest().denyAll()`.
+- Accès d'un publisher à son profil (US-09) : `GET /api/publishers/{id}` est protégé dans la `SecurityFilterChain` par un `AuthorizationManager` (`hasAnyRole("ADVERTISER", "ADMIN")` ou rôle PUBLISHER avec `{id}` égal au `sub`) ; la règle reste centralisée avec le reste de la matrice. `GET /api/publishers` reste réservé à ADVERTISER et ADMIN.
+- Visibilité des campagnes (US-08) : appliquée dans `CampaignServiceImpl` par des requêtes du repository selon le rôle (advertiser : `findByOffer_AdvertiserId…` ; publisher : `findByStatus(ACTIVE)` ; admin : tout), et dans `OfferServiceImpl` pour les campagnes incluses dans une offre. Le contrôleur ne filtre rien : il transmet l'appelant (`Viewer` : `sub` et rôle du token).
 
 **Matrice** — la référence fonctionnelle est la matrice validée de US-06 (backlog) ; elle remplace celle rédigée initialement ici.
 
@@ -145,7 +147,7 @@ Sprint sécurité (AFS) — ticket AFS-20. Chaque décision suit la méthode : c
 **Décision**
 - `profile.token_version` (entier, ne décroît jamais) est incrémenté par `Profile.suspend()`, dans la transaction de la suspension.
 - L'access token porte la version courante dans le claim `ver`.
-- À chaque requête, un validateur du `JwtDecoder` compare `ver` à la version courante et vérifie que le compte est ACTIVE (lecture via `ProfileApi`) ; sinon 401.
-- Les refresh tokens du profil sont révoqués par un écouteur de `ProfileSuspended` dans la même transaction (SEC-US10-1).
+- À chaque requête, un validateur du `JwtDecoder` compare `ver` à la version courante et vérifie que le compte est ACTIVE (lecture via `ProfileApi`) ; sinon 401. Implémentation : `AccountStateValidator`, ajouté au `DelegatingOAuth2TokenValidator` de `SecurityConfig.jwtDecoder` après les validateurs par défaut et `AccessTokenTypeValidator` ; le refus part vers `RestAuthenticationEntryPoint` (401 « Invalid access token »).
+- Les refresh tokens du profil sont révoqués par un écouteur de `ProfileSuspended` dans la même transaction : `SuspendedProfileTokenRevoker`, `@EventListener` synchrone (et non `@ApplicationModuleListener`, asynchrone après commit), pour qu'aucun refresh ne soit possible entre la suspension et la révocation.
 
 **Conséquences** : tout token émis avant une suspension reste refusé, même après réactivation ; une lecture par requête authentifiée, sur la clé primaire de `profile`.

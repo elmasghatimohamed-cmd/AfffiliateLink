@@ -13,6 +13,7 @@ import ma.affilatelink.offer.enums.CampaignStatus;
 import ma.affilatelink.offer.repositories.CampaignRepository;
 import ma.affilatelink.offer.repositories.OfferRepository;
 import ma.affilatelink.offer.services.CampaignService;
+import ma.affilatelink.offer.services.Viewer;
 import ma.affilatelink.profil.api.ProfileApi;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -86,12 +87,21 @@ public class CampaignServiceImpl implements CampaignService {
     }
 
     @Override
-    public List<CampaignResponse> getCampaigns(CampaignStatus status) {
-        log.debug("Retrieving campaigns with status filter: {}", status);
+    public List<CampaignResponse> getCampaigns(Viewer viewer, CampaignStatus status) {
+        log.debug("Retrieving campaigns with status filter: {} (profileId={}, role={})",
+                status, viewer.id(), viewer.role());
 
-        List<Campaign> campaigns = status == null
-                ? campaignRepository.findAll()
-                : campaignRepository.findByStatus(status);
+        List<Campaign> campaigns = switch (viewer.role()) {
+            case ADMIN -> status == null
+                    ? campaignRepository.findAll()
+                    : campaignRepository.findByStatus(status);
+            case ADVERTISER -> status == null
+                    ? campaignRepository.findByOffer_AdvertiserId(viewer.id())
+                    : campaignRepository.findByOffer_AdvertiserIdAndStatus(viewer.id(), status);
+            case PUBLISHER -> status == null || status == CampaignStatus.ACTIVE
+                    ? campaignRepository.findByStatus(CampaignStatus.ACTIVE)
+                    : List.of();
+        };
 
         log.debug("Retrieved {} campaigns", campaigns.size());
 

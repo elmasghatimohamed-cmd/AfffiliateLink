@@ -13,6 +13,8 @@ import ma.affilatelink.offer.repositories.CampaignRepository;
 import ma.affilatelink.offer.repositories.OfferRepository;
 import ma.affilatelink.offer.services.implementation.CampaignServiceImpl;
 import ma.affilatelink.profil.api.ProfileApi;
+import ma.affilatelink.profil.api.Role;
+import ma.affilatelink.offer.services.Viewer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -40,6 +42,7 @@ class CampaignServiceTest {
     private static final Long OFFER_ID = 1L;
     private static final Long CAMPAIGN_ID = 10L;
     private static final Long ADVERTISER_ID = 55L;
+    private static final Viewer ADMIN = new Viewer(1L, Role.ADMIN);
 
     @Mock
     private CampaignRepository campaignRepository;
@@ -576,7 +579,7 @@ class CampaignServiceTest {
                 .thenReturn(response);
 
         List<CampaignResponse> result =
-                campaignService.getCampaigns(null);
+                campaignService.getCampaigns(ADMIN, null);
 
         assertEquals(List.of(response), result);
 
@@ -597,13 +600,63 @@ class CampaignServiceTest {
                 .thenReturn(response);
 
         List<CampaignResponse> result =
-                campaignService.getCampaigns(CampaignStatus.ACTIVE);
+                campaignService.getCampaigns(ADMIN, CampaignStatus.ACTIVE);
 
         assertEquals(List.of(response), result);
 
         verify(campaignRepository).findByStatus(CampaignStatus.ACTIVE);
         verify(campaignRepository, never()).findAll();
         verify(campaignMapper).toResponse(campaign);
+    }
+
+    // SEC-03 / US-08 : visibilité des campagnes selon le rôle, filtrée par le repository
+
+    @Test
+    void advertiserSeesOnlyTheCampaignsOfItsOwnOffers() {
+        Campaign campaign = mock(Campaign.class);
+        CampaignResponse response = mock(CampaignResponse.class);
+        when(campaignRepository.findByOffer_AdvertiserId(ADVERTISER_ID)).thenReturn(List.of(campaign));
+        when(campaignMapper.toResponse(campaign)).thenReturn(response);
+
+        List<CampaignResponse> result =
+                campaignService.getCampaigns(new Viewer(ADVERTISER_ID, Role.ADVERTISER), null);
+
+        assertEquals(List.of(response), result);
+        verify(campaignRepository, never()).findAll();
+        verify(campaignRepository, never()).findByStatus(any());
+    }
+
+    @Test
+    void advertiserStatusFilterStaysLimitedToItsOwnCampaigns() {
+        when(campaignRepository.findByOffer_AdvertiserIdAndStatus(ADVERTISER_ID, CampaignStatus.DRAFT))
+                .thenReturn(List.of());
+
+        campaignService.getCampaigns(new Viewer(ADVERTISER_ID, Role.ADVERTISER), CampaignStatus.DRAFT);
+
+        verify(campaignRepository).findByOffer_AdvertiserIdAndStatus(ADVERTISER_ID, CampaignStatus.DRAFT);
+        verify(campaignRepository, never()).findByStatus(any());
+    }
+
+    @Test
+    void publisherSeesOnlyActiveCampaigns() {
+        Campaign campaign = mock(Campaign.class);
+        CampaignResponse response = mock(CampaignResponse.class);
+        when(campaignRepository.findByStatus(CampaignStatus.ACTIVE)).thenReturn(List.of(campaign));
+        when(campaignMapper.toResponse(campaign)).thenReturn(response);
+        Viewer publisher = new Viewer(7L, Role.PUBLISHER);
+
+        assertEquals(List.of(response), campaignService.getCampaigns(publisher, null));
+        assertEquals(List.of(response), campaignService.getCampaigns(publisher, CampaignStatus.ACTIVE));
+        verify(campaignRepository, never()).findAll();
+    }
+
+    @Test
+    void publisherAskingForANonActiveStatusGetsNothing() {
+        Viewer publisher = new Viewer(7L, Role.PUBLISHER);
+
+        assertTrue(campaignService.getCampaigns(publisher, CampaignStatus.DRAFT).isEmpty());
+        assertTrue(campaignService.getCampaigns(publisher, CampaignStatus.PAUSED).isEmpty());
+        verifyNoInteractions(campaignRepository);
     }
 
     @Test

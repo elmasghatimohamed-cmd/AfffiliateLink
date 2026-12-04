@@ -8,6 +8,9 @@ import ma.affilatelink.offer.services.OfferService;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import ma.affilatelink.offer.services.Viewer;
+import ma.affilatelink.profil.api.Role;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.AfterEach;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -41,6 +44,8 @@ import org.mockito.ArgumentCaptor;
 @WebMvcTest(OfferController.class)
 class OfferControllerTest {
 
+    private static final Viewer VIEWER = new Viewer(10L, Role.ADVERTISER);
+
     @Autowired
     private MockMvc mockMvc;
 
@@ -53,7 +58,8 @@ class OfferControllerTest {
     @BeforeEach
     void authenticateAdvertiser() {
         SecurityContextHolder.getContext().setAuthentication(
-                new UsernamePasswordAuthenticationToken("10", null, List.of()));
+                new UsernamePasswordAuthenticationToken("10", null,
+                        List.of(new SimpleGrantedAuthority("ROLE_ADVERTISER"))));
     }
 
     @AfterEach
@@ -151,7 +157,7 @@ class OfferControllerTest {
 
     @Test
     void shouldReturnOfferById() throws Exception {
-        when(offerService.getOfferById(1L))
+        when(offerService.getOfferById(VIEWER, 1L))
                 .thenReturn(createOfferResponse());
 
         mockMvc.perform(get("/api/offers/{id}", 1L))
@@ -161,12 +167,12 @@ class OfferControllerTest {
                 .andExpect(jsonPath("$.title").value("Beauty Essentials"))
                 .andExpect(jsonPath("$.niche").value("BEAUTY"));
 
-        verify(offerService).getOfferById(1L);
+        verify(offerService).getOfferById(VIEWER, 1L);
     }
 
     @Test
     void shouldReturn404WhenOfferDoesNotExist() throws Exception {
-        when(offerService.getOfferById(99L))
+        when(offerService.getOfferById(VIEWER, 99L))
                 .thenThrow(new NoSuchElementException(
                         "Offer not found with id: 99"
                 ));
@@ -179,7 +185,7 @@ class OfferControllerTest {
                         .value("Offer not found with id: 99"))
                 .andExpect(jsonPath("$.path").value("/api/offers/99"));
 
-        verify(offerService).getOfferById(99L);
+        verify(offerService).getOfferById(VIEWER, 99L);
     }
 
     @Test
@@ -201,6 +207,7 @@ class OfferControllerTest {
         );
 
         when(offerService.searchOffers(
+                eq(VIEWER),
                 eq("BEAUTY"),
                 eq(10L),
                 eq("Java"),
@@ -229,6 +236,7 @@ class OfferControllerTest {
                 ArgumentCaptor.forClass(Pageable.class);
 
         verify(offerService).searchOffers(
+                eq(VIEWER),
                 eq("BEAUTY"),
                 eq(10L),
                 eq("Java"),
@@ -249,6 +257,7 @@ class OfferControllerTest {
     @Test
     void shouldApplyDefaultPaginationAndSorting() throws Exception {
         when(offerService.searchOffers(
+                eq(VIEWER),
                 eq(null),
                 eq(null),
                 eq(null),
@@ -265,6 +274,7 @@ class OfferControllerTest {
                 ArgumentCaptor.forClass(Pageable.class);
 
         verify(offerService).searchOffers(
+                eq(VIEWER),
                 eq(null),
                 eq(null),
                 eq(null),
@@ -287,6 +297,7 @@ class OfferControllerTest {
     @Test
     void shouldReturnEmptyPageWhenNoOffersMatchSearch() throws Exception {
         when(offerService.searchOffers(
+                eq(VIEWER),
                 eq("TECHNOLOGY"),
                 eq(null),
                 eq(null),
@@ -303,6 +314,7 @@ class OfferControllerTest {
                 .andExpect(jsonPath("$.totalPages").value(0));
 
         verify(offerService).searchOffers(
+                eq(VIEWER),
                 eq("TECHNOLOGY"),
                 eq(null),
                 eq(null),
