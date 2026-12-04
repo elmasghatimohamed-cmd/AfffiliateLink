@@ -51,7 +51,7 @@ class AdvertiserServiceTest {
                 1L, request, createdAt
         );
 
-        when(profileRepository.existsByEmail(request.email()))
+        when(profileRepository.existsByEmailIgnoreCase(request.email()))
                 .thenReturn(false);
 
         when(advertiserRepository.save(any(Advertiser.class)))
@@ -88,7 +88,7 @@ class AdvertiserServiceTest {
     void shouldRejectCreationWhenEmailAlreadyExists() {
         AdvertiserRequest request = createRequest();
 
-        when(profileRepository.existsByEmail(request.email()))
+        when(profileRepository.existsByEmailIgnoreCase(request.email()))
                 .thenReturn(true);
 
         assertThrows(
@@ -107,7 +107,7 @@ class AdvertiserServiceTest {
         RuntimeException expectedException =
                 new RuntimeException("Database unavailable");
 
-        when(profileRepository.existsByEmail(request.email()))
+        when(profileRepository.existsByEmailIgnoreCase(request.email()))
                 .thenReturn(false);
 
         when(advertiserRepository.save(any(Advertiser.class)))
@@ -276,5 +276,20 @@ class AdvertiserServiceTest {
         when(advertiser.getWebsite()).thenReturn(request.website());
 
         return advertiser;
+    }
+
+    @Test
+    void shouldNormalizeEmailBeforeCheckingAndSaving() {
+        AdvertiserRequest request = new AdvertiserRequest(
+                "  Advertiser@Test.COM ", "Company", "TECH", "https://company.com", "Secret123!");
+        when(profileRepository.existsByEmailIgnoreCase("advertiser@test.com")).thenReturn(false);
+        when(advertiserRepository.save(any(Advertiser.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        advertiserService.create(request);
+
+        ArgumentCaptor<Advertiser> captor = ArgumentCaptor.forClass(Advertiser.class);
+        verify(advertiserRepository).save(captor.capture());
+        assertEquals("advertiser@test.com", captor.getValue().getEmail());
+        verify(profileRepository).existsByEmailIgnoreCase("advertiser@test.com");
     }
 }

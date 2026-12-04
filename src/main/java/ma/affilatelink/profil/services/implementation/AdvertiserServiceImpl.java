@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.NoSuchElementException;
 
 @Slf4j
@@ -30,17 +31,19 @@ public class AdvertiserServiceImpl implements AdvertiserService {
     public AdvertiserResponse create(AdvertiserRequest request) {
         log.info("Creating advertiser profile");
 
-        if (profileRepository.existsByEmail(request.email())) {
+        String email = request.email().trim().toLowerCase(Locale.ROOT);
+
+        if (profileRepository.existsByEmailIgnoreCase(email)) {
             log.warn("Advertiser creation rejected: email already exists");
 
-            throw new EmailAlreadyExistsException(request.email());
+            throw new EmailAlreadyExistsException(email);
         }
 
         Advertiser advertiser = new Advertiser(
                 request.companyName(),
                 request.sector(),
                 request.website(),
-                request.email(),
+                email,
                 passwordEncoder.encode(request.password())
         );
 

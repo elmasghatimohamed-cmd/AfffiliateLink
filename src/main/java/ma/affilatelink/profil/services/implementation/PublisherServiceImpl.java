@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.NoSuchElementException;
 
 @Slf4j
@@ -30,10 +31,12 @@ public class PublisherServiceImpl implements PublisherService {
     public PublisherResponse create(PublisherRequest request) {
         log.info("Creating publisher profile");
 
-        if (profileRepository.existsByEmail(request.email())) {
+        String email = request.email().trim().toLowerCase(Locale.ROOT);
+
+        if (profileRepository.existsByEmailIgnoreCase(email)) {
             log.warn("Publisher creation rejected: email already exists");
 
-            throw new EmailAlreadyExistsException(request.email());
+            throw new EmailAlreadyExistsException(email);
         }
 
         Publisher publisher = new Publisher(
@@ -42,7 +45,7 @@ public class PublisherServiceImpl implements PublisherService {
                 request.niche(),
                 request.bio(),
                 request.country(),
-                request.email(),
+                email,
                 passwordEncoder.encode(request.password())
         );
 

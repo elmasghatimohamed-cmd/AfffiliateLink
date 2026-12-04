@@ -54,7 +54,7 @@ class PublisherServiceTest {
                 1L, request, createdAt
         );
 
-        when(profileRepository.existsByEmail(request.email()))
+        when(profileRepository.existsByEmailIgnoreCase(request.email()))
                 .thenReturn(false);
 
         when(publisherRepository.save(any(Publisher.class)))
@@ -98,7 +98,7 @@ class PublisherServiceTest {
         // Arrange
         PublisherRequest request = createRequest();
 
-        when(profileRepository.existsByEmail(request.email()))
+        when(profileRepository.existsByEmailIgnoreCase(request.email()))
                 .thenReturn(true);
 
         // Act & Assert
@@ -118,7 +118,7 @@ class PublisherServiceTest {
         RuntimeException expectedException =
                 new RuntimeException("Database unavailable");
 
-        when(profileRepository.existsByEmail(request.email()))
+        when(profileRepository.existsByEmailIgnoreCase(request.email()))
                 .thenReturn(false);
 
         when(publisherRepository.save(any(Publisher.class)))
@@ -314,5 +314,20 @@ class PublisherServiceTest {
         when(publisher.getCountry()).thenReturn(request.country());
 
         return publisher;
+    }
+
+    @Test
+    void shouldNormalizeEmailBeforeCheckingAndSaving() {
+        PublisherRequest request = new PublisherRequest(
+                "  Publisher@Test.COM ", "Sara", "Test", Niche.TECH, "Bio", "Maroc", "Secret123!");
+        when(profileRepository.existsByEmailIgnoreCase("publisher@test.com")).thenReturn(false);
+        when(publisherRepository.save(any(Publisher.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        publisherService.create(request);
+
+        ArgumentCaptor<Publisher> captor = ArgumentCaptor.forClass(Publisher.class);
+        verify(publisherRepository).save(captor.capture());
+        assertEquals("publisher@test.com", captor.getValue().getEmail());
+        verify(profileRepository).existsByEmailIgnoreCase("publisher@test.com");
     }
 }
