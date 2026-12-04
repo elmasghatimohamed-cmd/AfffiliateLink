@@ -81,7 +81,7 @@ class AdvertiserServiceTest {
         assertEquals(request.sector(), response.sector());
         assertEquals(request.website(), response.website());
 
-        verify(profileRepository).existsByEmail(request.email());
+        verify(profileRepository).existsByEmailIgnoreCase(request.email());
     }
 
     @Test
@@ -96,7 +96,7 @@ class AdvertiserServiceTest {
                 () -> advertiserService.create(request)
         );
 
-        verify(profileRepository).existsByEmail(request.email());
+        verify(profileRepository).existsByEmailIgnoreCase(request.email());
         verifyNoInteractions(advertiserRepository);
     }
 
@@ -120,7 +120,7 @@ class AdvertiserServiceTest {
 
         assertSame(expectedException, actualException);
 
-        verify(profileRepository).existsByEmail(request.email());
+        verify(profileRepository).existsByEmailIgnoreCase(request.email());
         verify(advertiserRepository).save(any(Advertiser.class));
     }
 

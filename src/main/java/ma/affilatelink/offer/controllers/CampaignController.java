@@ -38,7 +38,7 @@ class CampaignController {
         CampaignStatus campaignStatus = parseStatus(status);
 
         return ResponseEntity.ok(
-                campaignService.getCampaigns(campaignStatus)
+                campaignService.getCampaigns(CurrentUser.viewer(), campaignStatus)
         );
     }
 

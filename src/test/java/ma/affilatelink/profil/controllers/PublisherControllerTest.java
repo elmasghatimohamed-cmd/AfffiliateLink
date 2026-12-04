@@ -67,6 +67,7 @@ class PublisherControllerTest {
         String invalidRequest = """
                 {
                     "email": "publisher@test.com",
+                    "password": "Password123",
                     "lastname": "Doe",
                     "niche": "BEAUTY",
                     "bio": "Content creator focused on beauty",

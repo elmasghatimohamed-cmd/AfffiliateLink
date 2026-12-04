@@ -3,6 +3,7 @@ package ma.affilatelink.offer.services.implementation;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import ma.affilatelink.common.exceptions.ResourceOwnershipException;
+import ma.affilatelink.offer.dto.CampaignResponse;
 import ma.affilatelink.offer.dto.CreateOfferRequest;
 import ma.affilatelink.offer.dto.OfferMapper;
 import ma.affilatelink.offer.dto.OfferResponse;
@@ -17,6 +18,7 @@ import java.util.NoSuchElementException;
 import java.util.Objects;
 
 import ma.affilatelink.offer.services.OfferService;
+import ma.affilatelink.offer.services.Viewer;
 import ma.affilatelink.profil.api.ProfileApi;
 import org.springframework.stereotype.Service;
 import org.springframework.data.domain.Page;
@@ -24,6 +26,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -94,19 +97,20 @@ public class OfferServiceImpl implements OfferService {
     }
 
     @Override
-    public OfferResponse getOfferById(Long offerId) {
+    public OfferResponse getOfferById(Viewer viewer, Long offerId) {
         log.debug("Retrieving offer with ID: {}", offerId);
         Offer offer = offerRepository.findById(offerId)
                 .orElseThrow(() -> new NoSuchElementException(
                         "Offer not found with id: " + offerId
                 ));
 
-        return offerMapper.toResponse(offer);
+        return withVisibleCampaigns(viewer, offerMapper.toResponse(offer));
     }
 
 
     @Override
     public Page<OfferResponse> searchOffers(
+            Viewer viewer,
             String niche,
             Long advertiserId,
             String tag,
@@ -128,7 +132,30 @@ public class OfferServiceImpl implements OfferService {
                         keyword
                 ),
                 pageable
-        ).map(offerMapper::toResponse);
+        ).map(offer -> withVisibleCampaigns(viewer, offerMapper.toResponse(offer)));
+    }
+
+    private OfferResponse withVisibleCampaigns(Viewer viewer, OfferResponse offer) {
+        if (offer == null || offer.campaigns() == null) {
+            return offer;
+        }
+        List<CampaignResponse> visible = offer.campaigns().stream()
+                .filter(campaign -> viewer.canSeeCampaign(offer.advertiserId(), campaign.status()))
+                .toList();
+        if (visible.size() == offer.campaigns().size()) {
+            return offer;
+        }
+        return new OfferResponse(
+                offer.id(),
+                offer.advertiserId(),
+                offer.title(),
+                offer.description(),
+                offer.landingUrl(),
+                offer.niche(),
+                offer.createdAt(),
+                offer.tags(),
+                visible
+        );
     }
 
 }

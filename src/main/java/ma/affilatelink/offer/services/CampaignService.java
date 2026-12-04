@@ -15,7 +15,7 @@ public interface CampaignService {
             CampaignCreateRequest request
     );
 
-    List<CampaignResponse> getCampaigns(CampaignStatus status);
+    List<CampaignResponse> getCampaigns(Viewer viewer, CampaignStatus status);
 
     void updateCampaignStatus(
             Long advertiserId,

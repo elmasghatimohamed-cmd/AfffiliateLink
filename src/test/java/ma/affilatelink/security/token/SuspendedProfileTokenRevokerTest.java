@@ -1,0 +1,26 @@
+package ma.affilatelink.security.token;
+
+import ma.affilatelink.profil.events.ProfileSuspended;
+import org.junit.jupiter.api.Test;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+
+class SuspendedProfileTokenRevokerTest {
+
+    @Test
+    void suspensionRevokesEveryRefreshTokenOfTheProfile() {
+        Instant now = Instant.parse("2026-12-04T10:00:00Z");
+        RefreshTokenRepository repository = mock(RefreshTokenRepository.class);
+        SuspendedProfileTokenRevoker revoker =
+                new SuspendedProfileTokenRevoker(repository, Clock.fixed(now, ZoneOffset.UTC));
+
+        revoker.on(new ProfileSuspended(42L));
+
+        verify(repository).revokeAllForProfile(42L, now);
+    }
+}

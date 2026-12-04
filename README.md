@@ -47,6 +47,8 @@ Stateless JWT authentication built on Spring Security's **OAuth2 Resource Server
 `BearerTokenAuthenticationFilter` reads and validates the token.
 
 - **Access token**: signed JWT, valid **15 minutes**. Claims: `sub` (profile id), `role`, `ver`, `type=access`, `iat`, `exp`. No e-mail, no password.
+  On every request the token is also checked against the account: it must be `ACTIVE` and `ver` must equal the profile's current `token_version`.
+  Suspending an account increments `token_version` and revokes its refresh tokens, so every token issued before the suspension is refused at once, even after reactivation.
 - **Refresh token**: opaque random value (256 bits), valid **7 days**, stored only as a SHA-256 hash, **rotated on every use** (the previous one is revoked).
 - **Roles**: `ADMIN`, `ADVERTISER`, `PUBLISHER`. Everything not explicitly allowed is denied.
 - **Passwords**: BCrypt hashes, 8 to 16 characters, never returned or logged. E-mails are normalized (trimmed, lower-case) at registration.
@@ -78,14 +80,21 @@ Protected routes expect `Authorization: Bearer <accessToken>`.
 |---|---|
 | `POST /api/offers`, `PUT /api/offers/{id}` | ADVERTISER, on its own offers only |
 | `POST /api/offres/{id}/campaigns`, `PATCH /api/campaigns/{id}/status` | ADVERTISER, on its own offers only |
-| `GET /api/offers`, `/api/offers/{id}`, `/api/campaigns`, `/api/advertisers`, `/api/advertisers/{id}` | Any authenticated user |
-| `GET /api/publishers`, `/api/publishers/{id}` | ADVERTISER, ADMIN |
+| `GET /api/offers`, `/api/offers/{id}`, `/api/campaigns`, `/api/advertisers`, `/api/advertisers/{id}` | Any authenticated user (campaign visibility depends on the role, see below) |
+| `GET /api/publishers` | ADVERTISER, ADMIN |
+| `GET /api/publishers/{id}` | ADVERTISER, ADMIN; PUBLISHER for its own profile only |
 | `PATCH /api/admin/profiles/{id}/status` | ADMIN |
 
 Any other route or method is denied (`403` when authenticated, `401` otherwise).
 
 **Data ownership**: the owner of an offer or campaign is always the authenticated user (token `sub`).
 An `advertiserId` sent in the request body is ignored; modifying another advertiser's offer or campaign returns `403`.
+
+**Campaign visibility** (`GET /api/campaigns` and campaigns included in offers), applied in the services and repository:
+an advertiser sees the campaigns of its own offers (all statuses), a publisher sees `ACTIVE` campaigns only, an admin sees all.
+
+**Refresh rotation** is atomic: the old refresh token is consumed by a single conditional `UPDATE`, so when several
+requests present the same token at the same time, exactly one gets `200` and the others `401`.
 
 ### 401 vs 403
 
@@ -115,7 +124,7 @@ hashes and tokens are never logged; request DTOs mask sensitive fields in `toStr
 `AccessTokenValidationTest` (expired, tampered, other key, `alg: none`, refresh-type token),
 `RefreshTokenServiceTest`, `SecurityErrorHandlingTest` (401/403 format), ownership tests in
 `OfferServiceTest` and `CampaignServiceTest`, e-mail normalization in `AdvertiserServiceTest` and
-`PublisherServiceTest`, `AuthorizationMatrixTest` (every role × route pair, real HTTP requests with real JWTs), and `ModularityTest`.
+`PublisherServiceTest`, `AccountStateValidatorTest`, `PublisherSelfAccessRuleTest`, and `ModularityTest`.
 
 ### References
 

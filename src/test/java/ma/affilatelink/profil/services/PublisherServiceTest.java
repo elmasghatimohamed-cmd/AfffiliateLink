@@ -90,7 +90,7 @@ class PublisherServiceTest {
         assertEquals(request.bio(), response.bio());
         assertEquals(request.country(), response.country());
 
-        verify(profileRepository).existsByEmail(request.email());
+        verify(profileRepository).existsByEmailIgnoreCase(request.email());
     }
 
     @Test
@@ -107,7 +107,7 @@ class PublisherServiceTest {
                 () -> publisherService.create(request)
         );
 
-        verify(profileRepository).existsByEmail(request.email());
+        verify(profileRepository).existsByEmailIgnoreCase(request.email());
         verifyNoInteractions(publisherRepository);
     }
 
@@ -133,7 +133,7 @@ class PublisherServiceTest {
         // Assert
         assertSame(expectedException, actualException);
 
-        verify(profileRepository).existsByEmail(request.email());
+        verify(profileRepository).existsByEmailIgnoreCase(request.email());
         verify(publisherRepository).save(any(Publisher.class));
     }
 

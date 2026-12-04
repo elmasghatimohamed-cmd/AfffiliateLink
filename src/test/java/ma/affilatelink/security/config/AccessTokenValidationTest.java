@@ -1,6 +1,9 @@
 package ma.affilatelink.security.config;
 
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
+import ma.affilatelink.profil.api.ProfileApi;
+import ma.affilatelink.profil.api.ProfileCredentials;
+import ma.affilatelink.profil.api.Role;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
@@ -18,9 +21,12 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 /**
  * SEC-US03-1 : le JwtDecoder n'accepte que des access tokens HS256 valides, non expirés,
@@ -33,11 +39,39 @@ class AccessTokenValidationTest {
     private static final Duration TTL = Duration.ofMinutes(15);
 
     private JwtDecoder decoder;
+    private ProfileApi profileApi;
 
     @BeforeEach
     void setUp() {
         JwtProperties properties = new JwtProperties(SECRET, TTL, Duration.ofDays(7));
-        decoder = new SecurityConfig(properties).jwtDecoder();
+        profileApi = mock(ProfileApi.class);
+        accountIs(true, 0);
+        decoder = new SecurityConfig(properties).jwtDecoder(profileApi);
+    }
+
+    private void accountIs(boolean active, int tokenVersion) {
+        when(profileApi.findCredentialsById(42L)).thenReturn(Optional.of(
+                new ProfileCredentials(42L, "a@test.local", "unused", Role.ADVERTISER, active, tokenVersion)));
+    }
+
+    @Test
+    void tokenOfASuspendedAccountIsRejected() {
+        accountIs(false, 1);
+        String token = sign(SECRET, claims("access", Instant.now()));
+
+        assertThatThrownBy(() -> decoder.decode(token))
+                .isInstanceOf(JwtValidationException.class)
+                .hasMessageContaining("no longer valid");
+    }
+
+    @Test
+    void tokenIssuedBeforeASuspensionStaysRejectedAfterReactivation() {
+        accountIs(true, 1);   // suspendu (version 0 -> 1) puis réactivé
+        String token = sign(SECRET, claims("access", Instant.now()));   // ver = 0
+
+        assertThatThrownBy(() -> decoder.decode(token))
+                .isInstanceOf(JwtValidationException.class)
+                .hasMessageContaining("no longer valid");
     }
 
     @Test

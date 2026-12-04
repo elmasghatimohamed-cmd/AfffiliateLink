@@ -13,9 +13,10 @@ public interface OfferService {
 
     OfferResponse updateOffer(Long advertiserId, Long offerId, UpdateOfferRequest request);
 
-    OfferResponse getOfferById(Long offerId);
+    OfferResponse getOfferById(Viewer viewer, Long offerId);
 
     Page<OfferResponse> searchOffers(
+            Viewer viewer,
             String niche,
             Long advertiserId,
             String tag,

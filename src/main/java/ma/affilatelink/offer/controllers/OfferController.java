@@ -53,6 +53,7 @@ public class OfferController {
             ) Pageable pageable
     ) {
         return offerService.searchOffers(
+                CurrentUser.viewer(),
                 niche,
                 advertiserId,
                 tag,
@@ -66,6 +67,6 @@ public class OfferController {
     public ResponseEntity<OfferResponse> getOfferById(
             @PathVariable Long id
     ) {
-        return ResponseEntity.ok(offerService.getOfferById(id));
+        return ResponseEntity.ok(offerService.getOfferById(CurrentUser.viewer(), id));
     }
 }
