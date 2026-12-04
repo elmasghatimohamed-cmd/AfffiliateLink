@@ -100,6 +100,7 @@ Both use the same JSON format as every other API error: `timestamp`, `status`, `
 (reads the Bearer header, validates signature, algorithm, expiry and `type`) → … → **`AuthorizationFilter`** (role matrix)
 → `DispatcherServlet` → controller → service (ownership check).
 A refused token stops at `BearerTokenAuthenticationFilter` (401); a refused role stops at `AuthorizationFilter` (403).
+Full diagrams of the authorized, 401 and 403 paths: [`docs/filter-chain.md`](docs/filter-chain.md).
 
 ### Logs and personal data (law 09-08)
 
@@ -112,7 +113,7 @@ hashes and tokens are never logged; request DTOs mask sensitive fields in `toStr
 `AccessTokenValidationTest` (expired, tampered, other key, `alg: none`, refresh-type token),
 `RefreshTokenServiceTest`, `SecurityErrorHandlingTest` (401/403 format), ownership tests in
 `OfferServiceTest` and `CampaignServiceTest`, e-mail normalization in `AdvertiserServiceTest` and
-`PublisherServiceTest`, and `ModularityTest`.
+`PublisherServiceTest`, `AuthorizationMatrixTest` (every role × route pair, real HTTP requests with real JWTs), and `ModularityTest`.
 
 ### References
 
@@ -212,6 +213,9 @@ Base URL:
 ```text
 http://localhost:8080
 ```
+
+All routes except registration (`POST /api/advertisers`, `POST /api/publishers`) and `/api/auth/*` require
+`Authorization: Bearer <accessToken>`. See [Security](#security) for the role matrix.
 
 ### 1. Profile Management
 
@@ -320,7 +324,6 @@ Request body:
 
 ```json
 {
-  "advertiserId": 19,
   "title": "Beauty Essentials",
   "description": "Essential products for everyday care.",
   "landingUrl": "https://example.com/beauty",
@@ -332,7 +335,7 @@ Request body:
 }
 ```
 
-The request requires a positive advertiser ID, a title, description, valid landing URL, niche, and tags.
+The request requires a title, description, valid landing URL, niche, and tags. The owner of the offer is the authenticated advertiser (token `sub`): an `advertiserId` sent in the body is ignored.
 
 **Update an offer**
 
