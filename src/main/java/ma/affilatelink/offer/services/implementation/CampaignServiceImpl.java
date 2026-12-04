@@ -3,6 +3,7 @@ package ma.affilatelink.offer.services.implementation;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import ma.affilatelink.common.exceptions.InvalidCampaignStatusException;
+import ma.affilatelink.common.exceptions.ResourceOwnershipException;
 import ma.affilatelink.offer.dto.CampaignCreateRequest;
 import ma.affilatelink.offer.dto.CampaignMapper;
 import ma.affilatelink.offer.dto.CampaignResponse;
@@ -20,6 +21,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.NoSuchElementException;
+import java.util.Objects;
 import java.util.Optional;
 
 @Slf4j
@@ -36,6 +38,7 @@ public class CampaignServiceImpl implements CampaignService {
     @Override
     @Transactional
     public CampaignResponse createCampaign(
+            Long advertiserId,
             Long offerId,
             CampaignCreateRequest request
     ) {
@@ -44,6 +47,11 @@ public class CampaignServiceImpl implements CampaignService {
                 .orElseThrow(() -> new NoSuchElementException(
                         "Offer not found with id: " + offerId
                 ));
+
+        if (!Objects.equals(offer.getAdvertiserId(), advertiserId)) {
+            log.warn("Campaign creation refused: not the owner (offerId={}, advertiserId={})", offerId, advertiserId);
+            throw new ResourceOwnershipException();
+        }
 
         if (!profileApi.isAdvertiserActive(offer.getAdvertiserId())) {
             throw new NoSuchElementException(
@@ -95,6 +103,7 @@ public class CampaignServiceImpl implements CampaignService {
     @Override
     @Transactional
     public void updateCampaignStatus(
+            Long advertiserId,
             Long campaignId,
             CampaignStatus newStatus
     ) {
@@ -122,6 +131,11 @@ public class CampaignServiceImpl implements CampaignService {
                 ));
 
         CampaignStatus currentStatus = campaign.getStatus();
+
+        if (!Objects.equals(campaign.getOffer().getAdvertiserId(), advertiserId)) {
+            log.warn("Campaign status change refused: not the owner (campaignId={}, advertiserId={})", campaignId, advertiserId);
+            throw new ResourceOwnershipException();
+        }
 
         if (!isAllowedTransition(currentStatus, newStatus)) {
             throw new InvalidCampaignStatusException(

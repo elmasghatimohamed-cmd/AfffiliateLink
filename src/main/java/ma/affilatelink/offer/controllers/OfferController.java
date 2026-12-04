@@ -26,7 +26,7 @@ public class OfferController {
     public ResponseEntity<OfferResponse> createOffer(
             @Valid @RequestBody CreateOfferRequest request
     ) {
-        OfferResponse response = offerService.createOffer(request);
+        OfferResponse response = offerService.createOffer(CurrentUser.id(), request);
 
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
@@ -36,7 +36,7 @@ public class OfferController {
             @PathVariable Long id,
             @Valid @RequestBody UpdateOfferRequest request
     ) {
-        return ResponseEntity.ok(offerService.updateOffer(id, request));
+        return ResponseEntity.ok(offerService.updateOffer(CurrentUser.id(), id, request));
     }
 
 

@@ -89,9 +89,9 @@ public class GlobalExceptionHandler {
         return buildError(HttpStatus.UNAUTHORIZED, exception.getMessage(), request);
     }
 
-    @ExceptionHandler(AccountNotActiveException.class)
-    public ResponseEntity<ApiResponse> handleAccountNotActive(
-            AccountNotActiveException exception,
+    @ExceptionHandler({AccountNotActiveException.class, ResourceOwnershipException.class})
+    public ResponseEntity<ApiResponse> handleForbidden(
+            RuntimeException exception,
             HttpServletRequest request
     ) {
         return buildError(HttpStatus.FORBIDDEN, exception.getMessage(), request);

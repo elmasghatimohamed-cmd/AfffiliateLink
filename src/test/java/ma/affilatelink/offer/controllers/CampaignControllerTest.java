@@ -7,6 +7,10 @@ import ma.affilatelink.offer.enums.CampaignStatus;
 import ma.affilatelink.offer.enums.PayoutModel;
 import ma.affilatelink.offer.services.CampaignService;
 import org.junit.jupiter.api.Test;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.AfterEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.MediaType;
@@ -37,12 +41,23 @@ class CampaignControllerTest {
     @MockitoBean
     private CampaignService campaignService;
 
+    @BeforeEach
+    void authenticateAdvertiser() {
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken("10", null, List.of()));
+    }
+
+    @AfterEach
+    void clearAuthentication() {
+        SecurityContextHolder.clearContext();
+    }
+
     @Test
     void shouldCreateCampaignAndReturn201() throws Exception {
         CampaignCreateRequest request = createCampaignRequest();
 
         when(campaignService.createCampaign(
-                eq(1L),
+                eq(10L), eq(1L),
                 eq(request)
         )).thenReturn(createCampaignResponse());
 
@@ -55,7 +70,7 @@ class CampaignControllerTest {
                 .andExpect(jsonPath("$.status").value("DRAFT"))
                 .andExpect(jsonPath("$.offerId").value(1));
 
-        verify(campaignService).createCampaign(eq(1L), eq(request));
+        verify(campaignService).createCampaign(eq(10L), eq(1L), eq(request));
     }
 
     @Test
@@ -150,7 +165,7 @@ class CampaignControllerTest {
                 .andExpect(status().isNoContent());
 
         verify(campaignService).updateCampaignStatus(
-                10L,
+                10L, 10L,
                 CampaignStatus.ACTIVE
         );
     }

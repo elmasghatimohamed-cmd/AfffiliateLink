@@ -6,6 +6,10 @@ import ma.affilatelink.offer.dto.OfferResponse;
 import ma.affilatelink.offer.dto.UpdateOfferRequest;
 import ma.affilatelink.offer.services.OfferService;
 import org.junit.jupiter.api.Test;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.AfterEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.data.domain.Page;
@@ -46,11 +50,22 @@ class OfferControllerTest {
     @MockitoBean
     private OfferService offerService;
 
+    @BeforeEach
+    void authenticateAdvertiser() {
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken("10", null, List.of()));
+    }
+
+    @AfterEach
+    void clearAuthentication() {
+        SecurityContextHolder.clearContext();
+    }
+
     @Test
     void shouldCreateOfferAndReturn201() throws Exception {
         CreateOfferRequest request = createOfferRequest();
 
-        when(offerService.createOffer(any(CreateOfferRequest.class)))
+        when(offerService.createOffer(eq(10L), any(CreateOfferRequest.class)))
                 .thenReturn(createOfferResponse());
 
         mockMvc.perform(post("/api/offers")
@@ -68,7 +83,7 @@ class OfferControllerTest {
                 .andExpect(jsonPath("$.tags").isArray())
                 .andExpect(jsonPath("$.campaigns").isArray());
 
-        verify(offerService).createOffer(any(CreateOfferRequest.class));
+        verify(offerService).createOffer(eq(10L), any(CreateOfferRequest.class));
     }
 
     @Test
@@ -117,7 +132,7 @@ class OfferControllerTest {
     void shouldUpdateOfferAndReturn200() throws Exception {
         UpdateOfferRequest request = createUpdateOfferRequest();
 
-        when(offerService.updateOffer(eq(1L), any(UpdateOfferRequest.class)))
+        when(offerService.updateOffer(eq(10L), eq(1L), any(UpdateOfferRequest.class)))
                 .thenReturn(createOfferResponse());
 
         mockMvc.perform(put("/api/offers/{id}", 1L)
@@ -129,7 +144,7 @@ class OfferControllerTest {
                 .andExpect(jsonPath("$.niche").value("BEAUTY"));
 
         verify(offerService).updateOffer(
-                eq(1L),
+                eq(10L), eq(1L),
                 any(UpdateOfferRequest.class)
         );
     }
@@ -303,7 +318,7 @@ class OfferControllerTest {
         UpdateOfferRequest request = createUpdateOfferRequest();
 
         when(offerService.updateOffer(
-                eq(99L),
+                eq(10L), eq(99L),
                 any(UpdateOfferRequest.class)
         )).thenThrow(new NoSuchElementException(
                 "Offer not found with id: 99"
@@ -320,7 +335,7 @@ class OfferControllerTest {
                 .andExpect(jsonPath("$.path").value("/api/offers/99"));
 
         verify(offerService).updateOffer(
-                eq(99L),
+                eq(10L), eq(99L),
                 any(UpdateOfferRequest.class)
         );
     }
