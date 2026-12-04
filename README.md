@@ -40,6 +40,91 @@ Each module exposes a public API for communication with other modules. Service c
 
 The Profile module also publishes a `ProfileSuspended` event. The Offer module listens for this event and handles the corresponding campaign suspension workflow.
 
+## Security
+
+Stateless JWT authentication built on Spring Security's **OAuth2 Resource Server** support
+(Nimbus `JwtEncoder` / `JwtDecoder`, HS256). No custom JWT filter: the framework's
+`BearerTokenAuthenticationFilter` reads and validates the token.
+
+- **Access token**: signed JWT, valid **15 minutes**. Claims: `sub` (profile id), `role`, `ver`, `type=access`, `iat`, `exp`. No e-mail, no password.
+- **Refresh token**: opaque random value (256 bits), valid **7 days**, stored only as a SHA-256 hash, **rotated on every use** (the previous one is revoked).
+- **Roles**: `ADMIN`, `ADVERTISER`, `PUBLISHER`. Everything not explicitly allowed is denied.
+- **Passwords**: BCrypt hashes, 8 to 16 characters, never returned or logged. E-mails are normalized (trimmed, lower-case) at registration.
+
+### Security configuration
+
+Copy `.env.example` to `.env` (ignored by Git) and fill in:
+
+| Variable | Description |
+|---|---|
+| `JWT_SECRET` | HS256 signing key, Base64, at least 256 bits (`openssl rand -base64 32`). The app refuses to start if it is missing or too short. |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Initial administrator, created at startup if absent (password 8–16 characters). |
+| `POSTGRES_*`, `MAIL_*`, `APP_MAIL_FROM` | Database and mail settings. |
+
+### Authentication endpoints
+
+| Endpoint | Body | Responses |
+|---|---|---|
+| `POST /api/advertisers`, `POST /api/publishers` | profile + `password` | `201` account created as `PENDING` (an admin must activate it) · `409` e-mail already used |
+| `POST /api/auth/login` | `{ "email", "password" }` | `200` `{ accessToken, refreshToken, tokenType: "Bearer", expiresIn: 900 }` · `401` Invalid email or password · `403` Account is not active · `400` |
+| `POST /api/auth/refresh` | `{ "refreshToken" }` | `200` new token pair · `401` Invalid refresh token (unknown, expired, revoked or already used) · `403` Account is not active |
+| `POST /api/auth/logout` | `{ "refreshToken" }` | `204` always (revokes the whole session) · `400` |
+
+Protected routes expect `Authorization: Bearer <accessToken>`.
+
+### Role matrix
+
+| Route | ADVERTISER | PUBLISHER | ADMIN |
+|---|:---:|:---:|:---:|
+| `POST /api/offers`, `PUT /api/offers/{id}` | ✅ (own offers) | ❌ | ❌ |
+| `POST /api/offres/{id}/campaigns`, `PATCH /api/campaigns/{id}/status` | ✅ (own offers) | ❌ | ❌ |
+| `GET /api/offers`, `/api/offers/{id}`, `/api/campaigns`, `/api/advertisers`, `/api/advertisers/{id}` | ✅ | ✅ | ✅ |
+| `GET /api/publishers`, `/api/publishers/{id}` | ✅ | ❌ | ✅ |
+| `PATCH /api/admin/profiles/{id}/status` | ❌ | ❌ | ✅ |
+
+**Data ownership**: the owner of an offer or campaign is always the authenticated user (token `sub`).
+An `advertiserId` sent in the request body is ignored; modifying another advertiser's offer or campaign returns `403`.
+
+### 401 vs 403
+
+- **401 Unauthorized**: the caller is not authenticated: missing, malformed, tampered or expired token
+  (`AuthenticationEntryPoint`, with `WWW-Authenticate: Bearer`), or wrong credentials at login.
+- **403 Forbidden**: the caller is authenticated but not allowed: wrong role (`AccessDeniedHandler`),
+  not the owner of the resource, or account not active.
+
+Both use the same JSON format as every other API error: `timestamp`, `status`, `error`, `message`, `path`.
+
+### Request path
+
+`DelegatingFilterProxy` → `FilterChainProxy` → `SecurityFilterChain` → … → **`BearerTokenAuthenticationFilter`**
+(reads the Bearer header, validates signature, algorithm, expiry and `type`) → … → **`AuthorizationFilter`** (role matrix)
+→ `DispatcherServlet` → controller → service (ownership check).
+A refused token stops at `BearerTokenAuthenticationFilter` (401); a refused role stops at `AuthorizationFilter` (403).
+
+### Logs and personal data (law 09-08)
+
+Logs contain technical identifiers only (profile id, token family id). E-mails, names, passwords,
+hashes and tokens are never logged; request DTOs mask sensitive fields in `toString()`.
+
+### Security tests
+
+`./mvnw test` runs, among others: `AuthServiceTest` (login, refresh, logout), `AccessTokenServiceTest`,
+`AccessTokenValidationTest` (expired, tampered, other key, `alg: none`, refresh-type token),
+`RefreshTokenServiceTest`, `SecurityErrorHandlingTest` (401/403 format), ownership tests in
+`OfferServiceTest` and `CampaignServiceTest`, e-mail normalization in `AdvertiserServiceTest` and
+`PublisherServiceTest`, and `ModularityTest`.
+
+### References
+
+- Spring Security architecture: https://docs.spring.io/spring-security/reference/servlet/architecture.html
+- OAuth2 Resource Server (JWT): https://docs.spring.io/spring-security/reference/servlet/oauth2/resource-server/jwt.html
+- Authorize HTTP requests: https://docs.spring.io/spring-security/reference/servlet/authorization/authorize-http-requests.html
+- Password storage: https://docs.spring.io/spring-security/reference/features/authentication/password-storage.html
+- Spring Modulith: https://docs.spring.io/spring-modulith/reference/
+- OWASP JWT Cheat Sheet: https://cheatsheetseries.owasp.org/cheatsheets/JSON_Web_Token_for_Java_Cheat_Sheet.html
+- OWASP Password Storage Cheat Sheet: https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html
+- RFC 7519 (JWT), RFC 6750 (Bearer token usage), RFC 7009 (token revocation), RFC 6749 §5.1 (`Cache-Control: no-store`)
+
 ## Prerequisites
 
 Before running the application, make sure you have:
