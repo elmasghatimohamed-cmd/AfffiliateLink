@@ -12,6 +12,7 @@ import ma.affilatelink.profil.services.implementation.PublisherServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -26,16 +27,20 @@ class PublisherServiceTest {
 
     private PublisherRepository publisherRepository;
     private ProfileRepository profileRepository;
+    private PasswordEncoder passwordEncoder;
     private PublisherService publisherService;
 
     @BeforeEach
     void setUp() {
         publisherRepository = mock(PublisherRepository.class);
         profileRepository = mock(ProfileRepository.class);
+        passwordEncoder = mock(PasswordEncoder.class);
+        when(passwordEncoder.encode(any())).thenReturn("encoded-password");
 
         publisherService = new PublisherServiceImpl(
                 publisherRepository,
-                profileRepository
+                profileRepository,
+                passwordEncoder
         );
     }
 
@@ -49,7 +54,7 @@ class PublisherServiceTest {
                 1L, request, createdAt
         );
 
-        when(profileRepository.existsByEmail(request.email()))
+        when(profileRepository.existsByEmailIgnoreCase(request.email()))
                 .thenReturn(false);
 
         when(publisherRepository.save(any(Publisher.class)))
@@ -67,6 +72,8 @@ class PublisherServiceTest {
         Publisher publisherToSave = captor.getValue();
 
         assertEquals(request.email(), publisherToSave.getEmail());
+        assertEquals("encoded-password", publisherToSave.getPasswordHash());
+        verify(passwordEncoder).encode(request.password());
         assertEquals(request.firstname(), publisherToSave.getFirstname());
         assertEquals(request.lastname(), publisherToSave.getLastname());
         assertEquals(request.niche(), publisherToSave.getNiche());
@@ -91,7 +98,7 @@ class PublisherServiceTest {
         // Arrange
         PublisherRequest request = createRequest();
 
-        when(profileRepository.existsByEmail(request.email()))
+        when(profileRepository.existsByEmailIgnoreCase(request.email()))
                 .thenReturn(true);
 
         // Act & Assert
@@ -111,7 +118,7 @@ class PublisherServiceTest {
         RuntimeException expectedException =
                 new RuntimeException("Database unavailable");
 
-        when(profileRepository.existsByEmail(request.email()))
+        when(profileRepository.existsByEmailIgnoreCase(request.email()))
                 .thenReturn(false);
 
         when(publisherRepository.save(any(Publisher.class)))
@@ -146,7 +153,8 @@ class PublisherServiceTest {
                 "Doe",
                 Niche.TECH,
                 "Tech blogger",
-                "France"
+                "France",
+                "Passw0rd!"
         );
 
         Publisher secondPublisher = createPublisher(
@@ -283,7 +291,8 @@ class PublisherServiceTest {
                 "El Masghati",
                 Niche.BEAUTY,
                 "Content creator",
-                "Morocco"
+                "Morocco",
+                "Passw0rd!"
         );
     }
 
@@ -305,5 +314,20 @@ class PublisherServiceTest {
         when(publisher.getCountry()).thenReturn(request.country());
 
         return publisher;
+    }
+
+    @Test
+    void shouldNormalizeEmailBeforeCheckingAndSaving() {
+        PublisherRequest request = new PublisherRequest(
+                "  Publisher@Test.COM ", "Sara", "Test", Niche.TECH, "Bio", "Maroc", "Secret123!");
+        when(profileRepository.existsByEmailIgnoreCase("publisher@test.com")).thenReturn(false);
+        when(publisherRepository.save(any(Publisher.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        publisherService.create(request);
+
+        ArgumentCaptor<Publisher> captor = ArgumentCaptor.forClass(Publisher.class);
+        verify(publisherRepository).save(captor.capture());
+        assertEquals("publisher@test.com", captor.getValue().getEmail());
+        verify(profileRepository).existsByEmailIgnoreCase("publisher@test.com");
     }
 }

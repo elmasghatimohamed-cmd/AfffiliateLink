@@ -1,7 +1,6 @@
 package ma.affilatelink.offer.dto;
 
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import org.hibernate.validator.constraints.URL;
 import jakarta.validation.constraints.Positive;
@@ -10,7 +9,6 @@ import java.util.Set;
 
 public record CreateOfferRequest(
 
-        @NotNull(message = "Advertiser ID is required")
         @Positive(message = "Advertiser ID must be positive")
         Long advertiserId,
 
@@ -34,4 +32,8 @@ public record CreateOfferRequest(
         Set<@NotBlank(message = "Tag name must not be blank")
         @Size(max = 255, message = "Tag name must not exceed 255 characters") String> tags
 
-) {}
+) {
+    public CreateOfferRequest withAdvertiserId(Long ownerId) {
+        return new CreateOfferRequest(ownerId, title, description, landingUrl, niche, tags);
+    }
+}

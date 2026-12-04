@@ -10,7 +10,6 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-import java.time.LocalDateTime;
 import java.util.NoSuchElementException;
 
 @RestControllerAdvice
@@ -82,6 +81,22 @@ public class GlobalExceptionHandler {
     }
 
 
+    @ExceptionHandler({InvalidCredentialsException.class, InvalidRefreshTokenException.class})
+    public ResponseEntity<ApiResponse> handleUnauthorized(
+            RuntimeException exception,
+            HttpServletRequest request
+    ) {
+        return buildError(HttpStatus.UNAUTHORIZED, exception.getMessage(), request);
+    }
+
+    @ExceptionHandler({AccountNotActiveException.class, ResourceOwnershipException.class})
+    public ResponseEntity<ApiResponse> handleForbidden(
+            RuntimeException exception,
+            HttpServletRequest request
+    ) {
+        return buildError(HttpStatus.FORBIDDEN, exception.getMessage(), request);
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiResponse> handleGeneral(
             Exception exception,
@@ -99,14 +114,7 @@ public class GlobalExceptionHandler {
             String message,
             HttpServletRequest request
     ) {
-        ApiResponse response = new ApiResponse(
-                LocalDateTime.now(),
-                status.value(),
-                status.getReasonPhrase(),
-                message,
-                request.getRequestURI()
-        );
-
-        return ResponseEntity.status(status).body(response);
+        return ResponseEntity.status(status)
+                .body(ApiResponse.of(status, message, request.getRequestURI()));
     }
 }

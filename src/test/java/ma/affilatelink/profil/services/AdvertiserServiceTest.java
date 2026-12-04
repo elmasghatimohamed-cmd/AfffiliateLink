@@ -11,6 +11,7 @@ import ma.affilatelink.profil.services.implementation.AdvertiserServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -24,16 +25,20 @@ class AdvertiserServiceTest {
 
     private AdvertiserRepository advertiserRepository;
     private ProfileRepository profileRepository;
+    private PasswordEncoder passwordEncoder;
     private AdvertiserService advertiserService;
 
     @BeforeEach
     void setUp() {
         advertiserRepository = mock(AdvertiserRepository.class);
         profileRepository = mock(ProfileRepository.class);
+        passwordEncoder = mock(PasswordEncoder.class);
+        when(passwordEncoder.encode(any())).thenReturn("encoded-password");
 
         advertiserService = new AdvertiserServiceImpl(
                 advertiserRepository,
-                profileRepository
+                profileRepository,
+                passwordEncoder
         );
     }
 
@@ -46,7 +51,7 @@ class AdvertiserServiceTest {
                 1L, request, createdAt
         );
 
-        when(profileRepository.existsByEmail(request.email()))
+        when(profileRepository.existsByEmailIgnoreCase(request.email()))
                 .thenReturn(false);
 
         when(advertiserRepository.save(any(Advertiser.class)))
@@ -62,6 +67,8 @@ class AdvertiserServiceTest {
         Advertiser advertiserToSave = captor.getValue();
 
         assertEquals(request.email(), advertiserToSave.getEmail());
+        assertEquals("encoded-password", advertiserToSave.getPasswordHash());
+        verify(passwordEncoder).encode(request.password());
         assertEquals(request.companyName(), advertiserToSave.getCompanyName());
         assertEquals(request.sector(), advertiserToSave.getSector());
         assertEquals(request.website(), advertiserToSave.getWebsite());
@@ -81,7 +88,7 @@ class AdvertiserServiceTest {
     void shouldRejectCreationWhenEmailAlreadyExists() {
         AdvertiserRequest request = createRequest();
 
-        when(profileRepository.existsByEmail(request.email()))
+        when(profileRepository.existsByEmailIgnoreCase(request.email()))
                 .thenReturn(true);
 
         assertThrows(
@@ -100,7 +107,7 @@ class AdvertiserServiceTest {
         RuntimeException expectedException =
                 new RuntimeException("Database unavailable");
 
-        when(profileRepository.existsByEmail(request.email()))
+        when(profileRepository.existsByEmailIgnoreCase(request.email()))
                 .thenReturn(false);
 
         when(advertiserRepository.save(any(Advertiser.class)))
@@ -130,7 +137,8 @@ class AdvertiserServiceTest {
                 "second@test.com",
                 "Second Company",
                 "Technology",
-                "https://second-company.com"
+                "https://second-company.com",
+                "Passw0rd!"
         );
 
         Advertiser secondAdvertiser = createAdvertiser(
@@ -247,7 +255,8 @@ class AdvertiserServiceTest {
                 "advertiser@test.com",
                 "First Company",
                 "Retail",
-                "https://first-company.com"
+                "https://first-company.com",
+                "Passw0rd!"
         );
     }
 
@@ -267,5 +276,20 @@ class AdvertiserServiceTest {
         when(advertiser.getWebsite()).thenReturn(request.website());
 
         return advertiser;
+    }
+
+    @Test
+    void shouldNormalizeEmailBeforeCheckingAndSaving() {
+        AdvertiserRequest request = new AdvertiserRequest(
+                "  Advertiser@Test.COM ", "Company", "TECH", "https://company.com", "Secret123!");
+        when(profileRepository.existsByEmailIgnoreCase("advertiser@test.com")).thenReturn(false);
+        when(advertiserRepository.save(any(Advertiser.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        advertiserService.create(request);
+
+        ArgumentCaptor<Advertiser> captor = ArgumentCaptor.forClass(Advertiser.class);
+        verify(advertiserRepository).save(captor.capture());
+        assertEquals("advertiser@test.com", captor.getValue().getEmail());
+        verify(profileRepository).existsByEmailIgnoreCase("advertiser@test.com");
     }
 }

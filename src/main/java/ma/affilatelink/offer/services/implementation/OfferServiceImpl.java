@@ -2,6 +2,7 @@ package ma.affilatelink.offer.services.implementation;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import ma.affilatelink.common.exceptions.ResourceOwnershipException;
 import ma.affilatelink.offer.dto.CreateOfferRequest;
 import ma.affilatelink.offer.dto.OfferMapper;
 import ma.affilatelink.offer.dto.OfferResponse;
@@ -13,6 +14,7 @@ import ma.affilatelink.offer.repositories.OfferSpecifications;
 import ma.affilatelink.offer.repositories.TagRepository;
 
 import java.util.NoSuchElementException;
+import java.util.Objects;
 
 import ma.affilatelink.offer.services.OfferService;
 import ma.affilatelink.profil.api.ProfileApi;
@@ -38,15 +40,15 @@ public class OfferServiceImpl implements OfferService {
 
     @Override
     @Transactional
-    public OfferResponse createOffer(CreateOfferRequest request) {
-        log.info("Creating offer for advertiser ID: {}", request.advertiserId());
-        if (!profileApi.isAdvertiserActive(request.advertiserId())) {
+    public OfferResponse createOffer(Long advertiserId, CreateOfferRequest request) {
+        log.info("Creating offer for advertiser ID: {}", advertiserId);
+        if (!profileApi.isAdvertiserActive(advertiserId)) {
             throw new NoSuchElementException(
                     "Advertiser is not active or does not exist"
             );
         }
 
-        Offer offer = offerMapper.toEntity(request);
+        Offer offer = offerMapper.toEntity(request.withAdvertiserId(advertiserId));
         offer.getTags().addAll(resolveTags(request.tags()));
 
         Offer savedOffer = offerRepository.save(offer);
@@ -56,12 +58,17 @@ public class OfferServiceImpl implements OfferService {
 
     @Override
     @Transactional
-    public OfferResponse updateOffer(Long offerId, UpdateOfferRequest request) {
+    public OfferResponse updateOffer(Long advertiserId, Long offerId, UpdateOfferRequest request) {
         log.info("Updating offer with ID: {}", offerId);
         Offer offer = offerRepository.findById(offerId)
                 .orElseThrow(() -> new NoSuchElementException(
                         "Offer not found with id: " + offerId
                 ));
+
+        if (!Objects.equals(offer.getAdvertiserId(), advertiserId)) {
+            log.warn("Offer update refused: not the owner (offerId={}, advertiserId={})", offerId, advertiserId);
+            throw new ResourceOwnershipException();
+        }
 
         offerMapper.updateEntity(request, offer);
 

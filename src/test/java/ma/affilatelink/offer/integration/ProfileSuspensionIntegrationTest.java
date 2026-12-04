@@ -78,7 +78,8 @@ class ProfileSuspensionIntegrationTest {
                         "Integration Test Company",
                         "TECH",
                         "https://example.com",
-                        "integration-test@example.com"
+                        "integration-test@example.com",
+                "$2a$10$testHashForUnitTestsOnly000000000000000000000000000000"
                 )
         );
 

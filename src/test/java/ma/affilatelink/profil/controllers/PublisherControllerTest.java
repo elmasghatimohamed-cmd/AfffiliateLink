@@ -171,7 +171,8 @@ class PublisherControllerTest {
                 "Doe",
                 Niche.BEAUTY,
                 "Content creator focused on beauty",
-                "Morocco"
+                "Morocco",
+                "Passw0rd!"
         );
     }
 

@@ -46,7 +46,8 @@ class ProfileRepositoryTest {
                 Niche.BEAUTY,
                 "Beauty content creator",
                 "Morocco",
-                "john@test.com"
+                "john@test.com",
+                "$2a$10$testHashForUnitTestsOnly000000000000000000000000000000"
         );
 
         publisherRepository.saveAndFlush(publisher);
@@ -62,7 +63,8 @@ class ProfileRepositoryTest {
                 "First Company",
                 "Retail",
                 "https://first-company.com",
-                "company@test.com"
+                "company@test.com",
+                "$2a$10$testHashForUnitTestsOnly000000000000000000000000000000"
         );
 
         advertiserRepository.saveAndFlush(advertiser);

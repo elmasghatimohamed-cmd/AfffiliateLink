@@ -69,7 +69,8 @@ class AdvertiserRegistrationIntegrationTest {
                 "integration-advertiser@test.com",
                 "Integration Company",
                 "Technology",
-                "https://integration-company.com"
+                "https://integration-company.com",
+                "Passw0rd!"
         );
 
         mockMvc.perform(post("/api/advertisers")
@@ -112,7 +113,8 @@ class AdvertiserRegistrationIntegrationTest {
                 "duplicate-advertiser@test.com",
                 "Original Company",
                 "Technology",
-                "https://original-company.com"
+                "https://original-company.com",
+                "Passw0rd!"
         );
 
         mockMvc.perform(post("/api/advertisers")

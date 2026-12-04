@@ -7,6 +7,7 @@ import lombok.NoArgsConstructor;
 import java.time.LocalDateTime;
 
 
+import ma.affilatelink.profil.api.Role;
 import ma.affilatelink.common.exceptions.InvalidProfileStatusException;
 import ma.affilatelink.profil.enums.ProfileStatus;
 
@@ -32,8 +33,20 @@ public abstract class Profile {
     @Column(name = "created_at",nullable = false)
     private LocalDateTime createdAt = LocalDateTime.now();
 
-    protected Profile(String email) {
+    @Column(name = "password_hash", nullable = false, length = 100)
+    private String passwordHash;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "role", nullable = false, length = 20)
+    private Role role;
+
+    @Column(name = "token_version", nullable = false)
+    private int tokenVersion = 0;
+
+    protected Profile(String email, String passwordHash, Role role) {
         this.email = email;
+        this.passwordHash = passwordHash;
+        this.role = role;
     }
 
 
@@ -58,6 +71,11 @@ public abstract class Profile {
         }
 
         this.status = ProfileStatus.SUSPENDED;
+        this.tokenVersion++;
+    }
+
+    public boolean isActive() {
+        return status == ProfileStatus.ACTIVE;
     }
 
 

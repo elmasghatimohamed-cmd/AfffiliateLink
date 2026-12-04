@@ -1,4 +1,5 @@
 package ma.affilatelink.offer.services;
+import ma.affilatelink.common.exceptions.ResourceOwnershipException;
 
 import ma.affilatelink.offer.dto.CreateOfferRequest;
 import ma.affilatelink.offer.dto.OfferMapper;
@@ -87,7 +88,7 @@ class OfferServiceTest {
         when(offerRepository.save(offer)).thenReturn(offer);
         when(offerMapper.toResponse(offer)).thenReturn(response);
 
-        OfferResponse result = offerService.createOffer(createRequest);
+        OfferResponse result = offerService.createOffer(1L, createRequest);
 
         assertSame(response, result);
         verify(profileApi).isAdvertiserActive(1L);
@@ -102,7 +103,7 @@ class OfferServiceTest {
 
         assertThrows(
                 NoSuchElementException.class,
-                () -> offerService.createOffer(createRequest)
+                () -> offerService.createOffer(1L, createRequest)
         );
 
         verify(offerRepository, never()).save(any());
@@ -123,7 +124,7 @@ class OfferServiceTest {
         when(offerRepository.save(offer)).thenReturn(offer);
         when(offerMapper.toResponse(offer)).thenReturn(response);
 
-        OfferResponse result = offerService.updateOffer(10L, request);
+        OfferResponse result = offerService.updateOffer(1L, 10L, request);
 
         assertSame(response, result);
         verify(offerMapper).updateEntity(request, offer);
@@ -137,7 +138,7 @@ class OfferServiceTest {
 
         assertThrows(
                 NoSuchElementException.class,
-                () -> offerService.updateOffer(99L, request)
+                () -> offerService.updateOffer(1L, 99L, request)
         );
 
         verify(offerRepository, never()).save(any());
@@ -218,6 +219,31 @@ class OfferServiceTest {
         assertTrue(result.isEmpty());
         assertEquals(0, result.getTotalElements());
 
+        verifyNoInteractions(offerMapper);
+    }
+
+    @Test
+    void shouldCreateOfferForTokenOwnerAndIgnoreAdvertiserIdFromBody() {
+        CreateOfferRequest forged = new CreateOfferRequest(99L, "Java Course", "A course about Java",
+                "https://example.com/java", "TECH", Set.of());
+        when(profileApi.isAdvertiserActive(1L)).thenReturn(true);
+        when(offerMapper.toEntity(createRequest)).thenReturn(offer);
+        when(offerRepository.save(offer)).thenReturn(offer);
+        when(offerMapper.toResponse(offer)).thenReturn(response);
+
+        offerService.createOffer(1L, forged);
+
+        verify(offerMapper).toEntity(createRequest);
+        verify(profileApi, never()).isAdvertiserActive(99L);
+    }
+
+    @Test
+    void shouldRefuseUpdateOfAnotherAdvertisersOffer() {
+        when(offerRepository.findById(10L)).thenReturn(Optional.of(offer));
+
+        assertThrows(ResourceOwnershipException.class,
+                () -> offerService.updateOffer(2L, 10L, mock(UpdateOfferRequest.class)));
+        verify(offerRepository, never()).save(any());
         verifyNoInteractions(offerMapper);
     }
 }

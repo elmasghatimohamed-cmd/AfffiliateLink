@@ -1,5 +1,6 @@
 package ma.affilatelink.profil.entities;
 
+import ma.affilatelink.profil.api.Role;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -24,8 +25,9 @@ public class Publisher extends Profile {
     private String country;
 
 
-    public Publisher(String firstname, String lastname, Niche niche, String bio, String country, String email) {
-        super(email);
+    public Publisher(String firstname, String lastname, Niche niche, String bio, String country,
+                     String email, String passwordHash) {
+        super(email, passwordHash, Role.PUBLISHER);
         this.firstname = firstname;
         this.lastname = lastname;
         this.niche = niche;

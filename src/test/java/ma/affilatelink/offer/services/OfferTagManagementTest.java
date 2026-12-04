@@ -75,7 +75,7 @@ class OfferTagManagementTest {
         when(offerRepository.save(offer)).thenReturn(offer);
         when(offerMapper.toResponse(offer)).thenReturn(mock(OfferResponse.class));
 
-        offerService.createOffer(request);
+        offerService.createOffer(1L, request);
 
         assertEquals(2, offer.getTags().size());
         assertTrue(offer.getTags().stream()
@@ -103,7 +103,7 @@ class OfferTagManagementTest {
         when(offerRepository.save(offer)).thenReturn(offer);
         when(offerMapper.toResponse(offer)).thenReturn(mock(OfferResponse.class));
 
-        offerService.createOffer(request);
+        offerService.createOffer(1L, request);
 
         assertTrue(offer.getTags().contains(existingTag));
         verify(tagRepository, never()).save(any(Tag.class));
@@ -125,7 +125,7 @@ class OfferTagManagementTest {
         when(offerRepository.save(offer)).thenReturn(offer);
         when(offerMapper.toResponse(offer)).thenReturn(mock(OfferResponse.class));
 
-        offerService.createOffer(request);
+        offerService.createOffer(1L, request);
 
         verify(tagRepository).findByName("Java");
     }
@@ -143,7 +143,7 @@ class OfferTagManagementTest {
         when(offerRepository.save(offer)).thenReturn(offer);
         when(offerMapper.toResponse(offer)).thenReturn(mock(OfferResponse.class));
 
-        offerService.createOffer(request);
+        offerService.createOffer(1L, request);
 
         assertTrue(offer.getTags().isEmpty());
         verifyNoInteractions(tagRepository);
@@ -164,7 +164,7 @@ class OfferTagManagementTest {
         when(offerRepository.save(offer)).thenReturn(offer);
         when(offerMapper.toResponse(offer)).thenReturn(mock(OfferResponse.class));
 
-        offerService.updateOffer(1L, request);
+        offerService.updateOffer(1L, 1L, request);
 
         assertTrue(offer.getTags().isEmpty());
         verifyNoInteractions(tagRepository);
@@ -187,7 +187,7 @@ class OfferTagManagementTest {
         when(offerRepository.save(offer)).thenReturn(offer);
         when(offerMapper.toResponse(offer)).thenReturn(mock(OfferResponse.class));
 
-        offerService.updateOffer(1L, request);
+        offerService.updateOffer(1L, 1L, request);
 
         assertEquals(1, offer.getTags().size());
         assertTrue(offer.getTags().contains(newTag));
