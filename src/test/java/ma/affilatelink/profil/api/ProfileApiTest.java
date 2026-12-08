@@ -4,6 +4,7 @@ import ma.affilatelink.profil.entities.Publisher;
 import ma.affilatelink.profil.enums.Niche;
 import ma.affilatelink.profil.repositories.AdvertiserRepository;
 import ma.affilatelink.profil.repositories.ProfileRepository;
+import ma.affilatelink.profil.repositories.PublisherRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -20,7 +21,8 @@ class ProfileApiTest {
     @BeforeEach
     void setUp() {
         profileRepository = mock(ProfileRepository.class);
-        profileApi = new ProfileApi(mock(AdvertiserRepository.class), profileRepository);
+        profileApi = new ProfileApi(mock(AdvertiserRepository.class), profileRepository,
+                mock(PublisherRepository.class));
     }
 
     @Test

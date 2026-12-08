@@ -30,7 +30,8 @@ public class GlobalExceptionHandler {
     @ExceptionHandler({
             EmailAlreadyExistsException.class,
             InvalidProfileStatusException.class,
-            InvalidCampaignStatusException.class
+            InvalidCampaignStatusException.class,
+            ParticipationAlreadyExistsException.class
     })
     public ResponseEntity<ApiResponse> handleConflict(
             RuntimeException exception,

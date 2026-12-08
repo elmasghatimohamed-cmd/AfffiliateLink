@@ -5,6 +5,7 @@ import lombok.extern.slf4j.Slf4j;
 import ma.affilatelink.profil.enums.ProfileStatus;
 import ma.affilatelink.profil.repositories.AdvertiserRepository;
 import ma.affilatelink.profil.repositories.ProfileRepository;
+import ma.affilatelink.profil.repositories.PublisherRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -17,6 +18,7 @@ public class ProfileApi {
 
     private final AdvertiserRepository advertiserRepository;
     private final ProfileRepository profileRepository;
+    private final PublisherRepository publisherRepository;
 
     @Transactional(readOnly = true)
     public boolean isAdvertiserActive(Long advertiserId) {
@@ -34,6 +36,11 @@ public class ProfileApi {
         );
 
         return active;
+    }
+
+    @Transactional(readOnly = true)
+    public boolean isPublisherActive(Long publisherId) {
+        return publisherRepository.existsByIdAndStatus(publisherId, ProfileStatus.ACTIVE);
     }
 
 

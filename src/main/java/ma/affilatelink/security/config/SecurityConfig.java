@@ -72,6 +72,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.PUT, "/api/offers/*").hasRole("ADVERTISER")
                         .requestMatchers(HttpMethod.POST, "/api/offres/*/campaigns").hasRole("ADVERTISER")
                         .requestMatchers(HttpMethod.PATCH, "/api/campaigns/*/status").hasRole("ADVERTISER")
+                        .requestMatchers(HttpMethod.POST, "/api/campaigns/*/participations").hasRole("PUBLISHER")
                         .requestMatchers(HttpMethod.GET, "/api/publishers").hasAnyRole("ADVERTISER", "ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/publishers/{id}").access(staffOrPublisherSelf())
                         .requestMatchers(HttpMethod.GET, "/api/offers", "/api/offers/*", "/api/campaigns",
