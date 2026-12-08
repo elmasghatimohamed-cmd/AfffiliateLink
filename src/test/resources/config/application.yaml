@@ -6,3 +6,6 @@ app:
   admin:
     email: admin@test.local
     password: Admin1234!
+
+affiliate:
+  ip-hash-secret: test-ip-hash-secret
