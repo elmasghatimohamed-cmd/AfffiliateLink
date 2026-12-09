@@ -59,3 +59,6 @@ app:
   admin:
     email: ${ADMIN_EMAIL}
     password: ${ADMIN_PASSWORD}
+
+affiliate:
+  ip-hash-secret: ${IP_HASH_SECRET}
