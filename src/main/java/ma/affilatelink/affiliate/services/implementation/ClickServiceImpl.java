@@ -40,11 +40,11 @@ public class ClickServiceImpl implements ClickService {
 
         String ipHash = ipHasher.hash(ipAddress);
         boolean billable = !clickRepository
-                .existsByParticipationIdAndIpHashAndBillableTrueAndCreatedAtAfter(
+                .existsByParticipation_IdAndIpHashAndBillableTrueAndCreatedAtAfter(
                         participation.getId(), ipHash, LocalDateTime.now().minus(BILLABLE_WINDOW));
 
         Click click = clickRepository.save(
-                new Click(UUID.randomUUID(), participation.getId(), ipHash, billable));
+                new Click(UUID.randomUUID(), participation, ipHash, billable));
 
         return new ClickRedirect(click.getId(), destinationUrl);
     }

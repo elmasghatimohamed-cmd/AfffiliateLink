@@ -8,6 +8,6 @@ import java.util.UUID;
 
 public interface ClickRepository extends JpaRepository<Click, UUID> {
 
-    boolean existsByParticipationIdAndIpHashAndBillableTrueAndCreatedAtAfter(
+    boolean existsByParticipation_IdAndIpHashAndBillableTrueAndCreatedAtAfter(
             Long participationId, String ipHash, LocalDateTime since);
 }
