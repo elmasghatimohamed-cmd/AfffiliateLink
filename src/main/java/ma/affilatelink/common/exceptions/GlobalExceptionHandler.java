@@ -31,7 +31,8 @@ public class GlobalExceptionHandler {
             EmailAlreadyExistsException.class,
             InvalidProfileStatusException.class,
             InvalidCampaignStatusException.class,
-            ParticipationAlreadyExistsException.class
+            ParticipationAlreadyExistsException.class,
+            InvalidPostbackException.class
     })
     public ResponseEntity<ApiResponse> handleConflict(
             RuntimeException exception,
