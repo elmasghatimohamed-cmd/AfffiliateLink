@@ -24,6 +24,15 @@ public class OfferApi {
     }
 
     @Transactional(readOnly = true)
+    public Optional<CampaignTerms> findCampaignTerms(Long campaignId) {
+        return campaignRepository.findById(campaignId)
+                .map(campaign -> new CampaignTerms(
+                        campaign.getId(),
+                        campaign.getOffer().getAdvertiserId(),
+                        campaign.getPayoutModel().name()));
+    }
+
+    @Transactional(readOnly = true)
     public Optional<String> findDestinationUrl(Long campaignId) {
         return campaignRepository.findById(campaignId)
                 .map(campaign -> campaign.getOffer().getLandingUrl());

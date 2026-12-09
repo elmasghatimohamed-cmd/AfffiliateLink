@@ -1,0 +1,91 @@
+package ma.affilatelink.affiliate.services.implementation;
+
+import lombok.RequiredArgsConstructor;
+import ma.affilatelink.affiliate.dto.request.PostbackRequest;
+import ma.affilatelink.affiliate.dto.response.ConversionResponse;
+import ma.affilatelink.affiliate.dto.response.PostbackResult;
+import ma.affilatelink.affiliate.entities.Click;
+import ma.affilatelink.affiliate.entities.Conversion;
+import ma.affilatelink.affiliate.enums.ConversionType;
+import ma.affilatelink.affiliate.repositories.ClickRepository;
+import ma.affilatelink.affiliate.repositories.ConversionRepository;
+import ma.affilatelink.affiliate.services.PostbackService;
+import ma.affilatelink.common.exceptions.InvalidPostbackException;
+import ma.affilatelink.common.exceptions.ResourceOwnershipException;
+import ma.affilatelink.offer.api.CampaignTerms;
+import ma.affilatelink.offer.api.OfferApi;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.stereotype.Service;
+
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.util.NoSuchElementException;
+import java.util.Optional;
+
+@Service
+@RequiredArgsConstructor
+public class PostbackServiceImpl implements PostbackService {
+
+    private static final Duration ATTRIBUTION_WINDOW = Duration.ofDays(30);
+
+    private final ConversionRepository conversionRepository;
+    private final ClickRepository clickRepository;
+    private final OfferApi offerApi;
+
+    @Override
+    public PostbackResult register(Long advertiserId, PostbackRequest request) {
+        Optional<Conversion> existing = conversionRepository
+                .findByAdvertiserIdAndOrderId(advertiserId, request.orderId());
+        if (existing.isPresent()) {
+            return new PostbackResult(toResponse(existing.get()), false);
+        }
+
+        Click click = clickRepository.findWithParticipationById(request.clickId())
+                .orElseThrow(() -> new NoSuchElementException("Click not found"));
+        CampaignTerms terms = offerApi.findCampaignTerms(click.getParticipation().getCampaignId())
+                .orElseThrow(() -> new NoSuchElementException("Click not found"));
+
+        if (!terms.advertiserId().equals(advertiserId)) {
+            throw new ResourceOwnershipException();
+        }
+        if (click.getCreatedAt().isBefore(LocalDateTime.now().minus(ATTRIBUTION_WINDOW))) {
+            throw new InvalidPostbackException("Attribution window exceeded");
+        }
+        if (!click.isBillable()) {
+            throw new InvalidPostbackException("Click is not billable");
+        }
+        if (!isCompatible(request.type(), terms.payoutModel())) {
+            throw new InvalidPostbackException(
+                    "Conversion type does not match the campaign payout model");
+        }
+
+        try {
+            Conversion saved = conversionRepository.save(
+                    new Conversion(click, advertiserId, request.orderId(), request.type()));
+            return new PostbackResult(toResponse(saved), true);
+        } catch (DataIntegrityViolationException e) {
+            return conversionRepository
+                    .findByAdvertiserIdAndOrderId(advertiserId, request.orderId())
+                    .map(conversion -> new PostbackResult(toResponse(conversion), false))
+                    .orElseThrow(() -> e);
+        }
+    }
+
+    private boolean isCompatible(ConversionType type, String payoutModel) {
+        return switch (payoutModel) {
+            case "CPC" -> true;
+            case "CPL" -> type == ConversionType.INSCRIPTION;
+            case "CPA_FIXED", "CPA_PERCENT" -> type == ConversionType.VENTE;
+            default -> false;
+        };
+    }
+
+    private ConversionResponse toResponse(Conversion conversion) {
+        return new ConversionResponse(
+                conversion.getId(),
+                conversion.getClick().getId(),
+                conversion.getOrderId(),
+                conversion.getType(),
+                conversion.getCreatedAt());
+    }
+}
