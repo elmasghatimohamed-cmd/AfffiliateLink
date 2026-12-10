@@ -40,6 +40,16 @@ public class BudgetServiceImpl implements BudgetService {
     }
 
     @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void release(Long campaignId, BigDecimal amount) {
+        CampaignBudget budget = campaignBudgetRepository.findByIdForUpdate(campaignId)
+                .orElseThrow(() -> new NoSuchElementException("Budget not found"));
+
+        budget.release(amount);
+        eventPublisher.publishEvent(new BudgetMisAJour(campaignId, budget.remaining()));
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public BudgetResponse getBudget(Long advertiserId, Long campaignId) {
         CampaignTerms terms = offerApi.findCampaignTerms(campaignId)

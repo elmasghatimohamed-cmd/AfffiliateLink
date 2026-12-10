@@ -36,4 +36,8 @@ public class CampaignBudget {
         committedAmount = committedAmount.add(amount);
         return true;
     }
+
+    public void release(BigDecimal amount) {
+        committedAmount = committedAmount.subtract(amount).max(BigDecimal.ZERO);
+    }
 }
