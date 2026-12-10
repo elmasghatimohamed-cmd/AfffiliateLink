@@ -58,4 +58,17 @@ public class Commission {
         this.conversion = conversion;
         this.amount = amount;
     }
+
+    public boolean isPending() {
+        return status == CommissionStatus.EN_ATTENTE;
+    }
+
+    public void validate() {
+        status = CommissionStatus.VALIDEE;
+    }
+
+    public void reject(String reason) {
+        status = CommissionStatus.REFUSEE;
+        rejectionReason = reason;
+    }
 }
