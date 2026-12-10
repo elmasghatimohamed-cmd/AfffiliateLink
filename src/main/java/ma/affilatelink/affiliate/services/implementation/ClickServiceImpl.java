@@ -8,10 +8,14 @@ import ma.affilatelink.affiliate.repositories.ClickRepository;
 import ma.affilatelink.affiliate.repositories.ParticipationRepository;
 import ma.affilatelink.affiliate.services.ClickService;
 import ma.affilatelink.affiliate.util.IpHasher;
+import ma.affilatelink.affiliate.services.CommissionService;
+import ma.affilatelink.affiliate.util.CommissionCalculator;
+import ma.affilatelink.offer.api.CampaignTerms;
 import ma.affilatelink.offer.api.OfferApi;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.NoSuchElementException;
@@ -27,6 +31,8 @@ public class ClickServiceImpl implements ClickService {
     private final ClickRepository clickRepository;
     private final IpHasher ipHasher;
     private final OfferApi offerApi;
+    private final CommissionService commissionService;
+    private final CommissionCalculator commissionCalculator;
 
     @Override
     @Transactional
@@ -38,6 +44,9 @@ public class ClickServiceImpl implements ClickService {
         String destinationUrl = offerApi.findDestinationUrl(participation.getCampaignId())
                 .orElseThrow(() -> new NoSuchElementException("Affiliate link not found"));
 
+        CampaignTerms terms = offerApi.findCampaignTerms(participation.getCampaignId())
+                .orElseThrow(() -> new NoSuchElementException("Affiliate link not found"));
+
         String ipHash = ipHasher.hash(ipAddress);
         boolean billable = !clickRepository
                 .existsByParticipation_IdAndIpHashAndBillableTrueAndCreatedAtAfter(
@@ -45,6 +54,13 @@ public class ClickServiceImpl implements ClickService {
 
         Click click = clickRepository.save(
                 new Click(UUID.randomUUID(), participation, ipHash, billable));
+
+        if (billable && "CPC".equals(terms.payoutModel())) {
+            BigDecimal amount = commissionCalculator.amountFor(terms, null);
+            if (amount.signum() > 0) {
+                commissionService.createPending(participation.getCampaignId(), click, null, amount);
+            }
+        }
 
         return new ClickRedirect(click.getId(), destinationUrl);
     }

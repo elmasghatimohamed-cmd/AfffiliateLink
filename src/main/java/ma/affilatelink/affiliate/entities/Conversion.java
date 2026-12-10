@@ -15,6 +15,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import ma.affilatelink.affiliate.enums.ConversionType;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Entity
@@ -41,13 +42,18 @@ public class Conversion {
     @Column(name = "type", nullable = false, length = 20)
     private ConversionType type;
 
+    @Column(name = "order_amount", precision = 12, scale = 2)
+    private BigDecimal orderAmount;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt = LocalDateTime.now();
 
-    public Conversion(Click click, Long advertiserId, String orderId, ConversionType type) {
+    public Conversion(Click click, Long advertiserId, String orderId, ConversionType type,
+                      BigDecimal orderAmount) {
         this.click = click;
         this.advertiserId = advertiserId;
         this.orderId = orderId;
         this.type = type;
+        this.orderAmount = orderAmount;
     }
 }
