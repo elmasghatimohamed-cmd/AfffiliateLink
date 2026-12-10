@@ -1,6 +1,9 @@
 
 package ma.affilatelink.offer.repositories;
 
+import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Page;
 import ma.affilatelink.offer.entities.Campaign;
 import ma.affilatelink.offer.enums.CampaignStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -24,4 +27,6 @@ public interface CampaignRepository extends JpaRepository<Campaign, Long> {
             CampaignStatus status
     );
 
+    @EntityGraph(attributePaths = "offer")
+    Page<Campaign> findByOffer_AdvertiserId(Long advertiserId, Pageable pageable);
 }
