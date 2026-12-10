@@ -62,3 +62,6 @@ app:
 
 affiliate:
   ip-hash-secret: ${IP_HASH_SECRET}
+  postback:
+    rate-limit:
+      requests-per-minute: ${POSTBACK_RATE_LIMIT_PER_MINUTE:5}
