@@ -29,7 +29,8 @@ public class OfferApi {
                 .map(campaign -> new CampaignTerms(
                         campaign.getId(),
                         campaign.getOffer().getAdvertiserId(),
-                        campaign.getPayoutModel().name()));
+                        campaign.getPayoutModel().name(),
+                        campaign.getPayoutValue()));
     }
 
     @Transactional(readOnly = true)

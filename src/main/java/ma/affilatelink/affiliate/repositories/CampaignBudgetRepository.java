@@ -1,14 +1,21 @@
 package ma.affilatelink.affiliate.repositories;
 
 import ma.affilatelink.affiliate.entities.CampaignBudget;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.math.BigDecimal;
+import java.util.Optional;
 
 public interface CampaignBudgetRepository extends JpaRepository<CampaignBudget, Long> {
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT b FROM CampaignBudget b WHERE b.campaignId = :campaignId")
+    Optional<CampaignBudget> findByIdForUpdate(@Param("campaignId") Long campaignId);
 
     @Modifying
     @Query(value = """

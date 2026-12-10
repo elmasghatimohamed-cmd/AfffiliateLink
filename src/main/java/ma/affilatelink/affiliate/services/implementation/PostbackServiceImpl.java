@@ -31,6 +31,7 @@ public class PostbackServiceImpl implements PostbackService {
     private final ConversionRepository conversionRepository;
     private final ClickRepository clickRepository;
     private final OfferApi offerApi;
+    private final PostbackRecorder postbackRecorder;
 
     @Override
     public PostbackResult register(Long advertiserId, PostbackRequest request) {
@@ -58,10 +59,12 @@ public class PostbackServiceImpl implements PostbackService {
             throw new InvalidPostbackException(
                     "Conversion type does not match the campaign payout model");
         }
+        if ("CPA_PERCENT".equals(terms.payoutModel()) && request.orderAmount() == null) {
+            throw new IllegalArgumentException("orderAmount is required for CPA_PERCENT campaigns");
+        }
 
         try {
-            Conversion saved = conversionRepository.save(
-                    new Conversion(click, advertiserId, request.orderId(), request.type()));
+            Conversion saved = postbackRecorder.record(click, advertiserId, request, terms);
             return new PostbackResult(toResponse(saved), true);
         } catch (DataIntegrityViolationException e) {
             return conversionRepository
@@ -86,6 +89,7 @@ public class PostbackServiceImpl implements PostbackService {
                 conversion.getClick().getId(),
                 conversion.getOrderId(),
                 conversion.getType(),
+                conversion.getOrderAmount(),
                 conversion.getCreatedAt());
     }
 }

@@ -1,4 +1,6 @@
 package ma.affilatelink.offer.api;
 
-public record CampaignTerms(Long campaignId, Long advertiserId, String payoutModel) {
+import java.math.BigDecimal;
+
+public record CampaignTerms(Long campaignId, Long advertiserId, String payoutModel, BigDecimal payoutValue) {
 }

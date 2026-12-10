@@ -24,4 +24,16 @@ public class CampaignBudget {
 
     @Column(name = "committed_amount", nullable = false, precision = 12, scale = 2)
     private BigDecimal committedAmount = BigDecimal.ZERO;
+
+    public BigDecimal remaining() {
+        return totalAmount.subtract(committedAmount);
+    }
+
+    public boolean tryCommit(BigDecimal amount) {
+        if (remaining().compareTo(amount) < 0) {
+            return false;
+        }
+        committedAmount = committedAmount.add(amount);
+        return true;
+    }
 }
