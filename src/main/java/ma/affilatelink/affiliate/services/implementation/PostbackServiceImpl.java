@@ -49,6 +49,9 @@ public class PostbackServiceImpl implements PostbackService {
         if (!terms.advertiserId().equals(advertiserId)) {
             throw new ResourceOwnershipException();
         }
+        if (!click.getParticipation().isActive()) {
+            throw new InvalidPostbackException("Campaign is not active");
+        }
         if (click.getCreatedAt().isBefore(LocalDateTime.now().minus(ATTRIBUTION_WINDOW))) {
             throw new InvalidPostbackException("Attribution window exceeded");
         }

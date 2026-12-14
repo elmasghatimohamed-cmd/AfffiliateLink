@@ -5,6 +5,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 import lombok.Setter;
+import ma.affilatelink.offer.api.CampagneMiseEnPause;
+import org.springframework.data.domain.AbstractAggregateRoot;
 import ma.affilatelink.offer.enums.CampaignStatus;
 import ma.affilatelink.offer.enums.PayoutModel;
 
@@ -15,7 +17,7 @@ import java.time.LocalDate;
 @Getter
 @NoArgsConstructor
 @Table(name = "campaigns")
-public class Campaign {
+public class Campaign extends AbstractAggregateRoot<Campaign> {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -40,7 +42,6 @@ public class Campaign {
     @Column(name = "payout_value", nullable = false, precision = 12, scale = 2)
     private BigDecimal payoutValue;
 
-    @Setter
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 50)
     private CampaignStatus status;
@@ -67,5 +68,13 @@ public class Campaign {
         this.payoutValue = payoutValue;
         this.status = status;
         this.offer = offer;
+    }
+
+    public void setStatus(CampaignStatus status) {
+        boolean changed = this.status != status;
+        this.status = status;
+        if (changed && (status == CampaignStatus.PAUSED || status == CampaignStatus.ENDED)) {
+            registerEvent(new CampagneMiseEnPause(id, status.name()));
+        }
     }
 }

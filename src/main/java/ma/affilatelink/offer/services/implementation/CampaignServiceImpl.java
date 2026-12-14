@@ -168,6 +168,7 @@ public class CampaignServiceImpl implements CampaignService {
                     !activeCampaign.getId().equals(campaign.getId())
             ).ifPresent(activeCampaign -> {
                 activeCampaign.setStatus(CampaignStatus.PAUSED);
+                campaignRepository.save(activeCampaign);
 
                 log.info(
                         "Campaign ID: {} automatically paused because campaign ID: {} is being activated",
@@ -178,6 +179,7 @@ public class CampaignServiceImpl implements CampaignService {
         }
 
         campaign.setStatus(newStatus);
+        campaignRepository.save(campaign);
 
         log.info(
                 "Campaign ID: {} status changed from {} to {}",
