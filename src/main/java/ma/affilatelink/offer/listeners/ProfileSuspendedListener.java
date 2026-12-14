@@ -42,6 +42,10 @@ public class ProfileSuspendedListener {
                 campaign -> campaign.setStatus(CampaignStatus.PAUSED)
         );
 
+        if (!activeCampaigns.isEmpty()) {
+            campaignRepository.saveAll(activeCampaigns);
+        }
+
         log.info(
                 "Paused {} campaigns for advertiser ID: {}",
                 activeCampaigns.size(),
