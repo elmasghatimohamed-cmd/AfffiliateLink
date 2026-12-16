@@ -8,7 +8,12 @@ import ma.affilatelink.security.error.RestAuthenticationEntryPoint;
 import ma.affilatelink.profil.api.ProfileApi;
 import ma.affilatelink.security.token.AccessTokenTypeValidator;
 import ma.affilatelink.security.token.AccountStateValidator;
+import ma.affilatelink.security.token.ApiTokenIntrospector;
 import ma.affilatelink.security.token.TokenClaims;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.oauth2.server.resource.authentication.OpaqueTokenAuthenticationProvider;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -57,7 +62,17 @@ public class SecurityConfig {
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http,
                                             RestAuthenticationEntryPoint authenticationEntryPoint,
-                                            RestAccessDeniedHandler accessDeniedHandler) throws Exception {
+                                            RestAccessDeniedHandler accessDeniedHandler,
+                                            JwtDecoder jwtDecoder,
+                                            ApiTokenIntrospector apiTokenIntrospector) throws Exception {
+        JwtAuthenticationProvider jwtProvider = new JwtAuthenticationProvider(jwtDecoder);
+        jwtProvider.setJwtAuthenticationConverter(jwtAuthenticationConverter());
+        AuthenticationManager jwtManager = new ProviderManager(jwtProvider);
+        AuthenticationManager apiTokenManager =
+                new ProviderManager(new OpaqueTokenAuthenticationProvider(apiTokenIntrospector));
+        RequestMatcher postback = PathPatternRequestMatcher.withDefaults()
+                .matcher(HttpMethod.POST, "/api/postbacks");
+
         http
                 .csrf(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)
@@ -78,7 +93,10 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/offres/*/campaigns").hasRole("ADVERTISER")
                         .requestMatchers(HttpMethod.PATCH, "/api/campaigns/*/status").hasRole("ADVERTISER")
                         .requestMatchers(HttpMethod.POST, "/api/campaigns/*/participations").hasRole("PUBLISHER")
-                        .requestMatchers(HttpMethod.POST, "/api/postbacks").hasRole("ADVERTISER")
+                        .requestMatchers(HttpMethod.POST, "/api/postbacks").hasAuthority(ApiTokenIntrospector.AUTHORITY)
+                        .requestMatchers(HttpMethod.GET, "/api/advertisers/me/api-tokens").hasRole("ADVERTISER")
+                        .requestMatchers(HttpMethod.POST, "/api/advertisers/me/api-tokens").hasRole("ADVERTISER")
+                        .requestMatchers(HttpMethod.DELETE, "/api/advertisers/me/api-tokens/*").hasRole("ADVERTISER")
                         .requestMatchers(HttpMethod.GET, "/api/campaigns/*/budget").hasRole("ADVERTISER")
                         .requestMatchers(HttpMethod.PATCH, "/api/commissions/*").hasRole("ADVERTISER")
                         .requestMatchers(HttpMethod.GET, "/api/publishers/me/dashboard").hasRole("PUBLISHER")
@@ -95,7 +113,8 @@ public class SecurityConfig {
                 .oauth2ResourceServer(rs -> rs
                         .authenticationEntryPoint(authenticationEntryPoint)
                         .accessDeniedHandler(accessDeniedHandler)
-                        .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())));
+                        .authenticationManagerResolver(request ->
+                                postback.matches(request) ? apiTokenManager : jwtManager));
         return http.build();
     }
 

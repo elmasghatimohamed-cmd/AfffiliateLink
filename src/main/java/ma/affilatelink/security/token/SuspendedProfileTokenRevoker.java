@@ -15,12 +15,14 @@ import java.time.Clock;
 class SuspendedProfileTokenRevoker {
 
     private final RefreshTokenRepository repository;
+    private final ApiTokenRepository apiTokenRepository;
     private final Clock clock;
 
     @EventListener
     @Transactional
     public void on(ProfileSuspended event) {
         int revoked = repository.revokeAllForProfile(event.profileId(), clock.instant());
+        apiTokenRepository.revokeAllForAdvertiser(event.profileId(), clock.instant());
         log.info("Refresh tokens revoked after suspension (profileId={}, count={})", event.profileId(), revoked);
     }
 }
