@@ -493,7 +493,7 @@ The campaign status must be a valid `CampaignStatus` value. Invalid lifecycle tr
 |---|---|---|---|
 | POST | `/api/campaigns/{id}/participations` | Join an active campaign and get a tracking link code | PUBLISHER |
 | GET | `/r/{code}` | Record a click and redirect (302) to the offer landing page | Public |
-| POST | `/api/postbacks` | Report a conversion for a tracked click (201, or 200 if already recorded) | ADVERTISER, own campaigns |
+| POST | `/api/postbacks` | Report a conversion for a tracked click (201, or 200 if already recorded) | API token, own campaigns |
 | PATCH | `/api/commissions/{id}` | Validate or reject a pending commission | ADVERTISER, own campaigns |
 | GET | `/api/campaigns/{id}/budget` | Total, committed and remaining budget | ADVERTISER, own campaigns |
 | GET | `/api/campaigns/{id}/performance` | Performance of one campaign | ADVERTISER, own campaigns |
@@ -504,7 +504,7 @@ The campaign status must be a valid `CampaignStatus` value. Invalid lifecycle tr
 
 ```http
 POST /api/postbacks
-Authorization: Bearer <accessToken>
+Authorization: Bearer <apiToken>
 Content-Type: application/json
 ```
 
@@ -518,6 +518,20 @@ Content-Type: application/json
 ```
 
 `type` is `INSCRIPTION` or `VENTE`. `orderAmount` is required for `CPA_PERCENT` campaigns.
+
+#### API tokens
+
+`POST /api/postbacks` is called server to server and only accepts an API token; a JWT is refused with `401`,
+and an API token is refused with `401` on every other protected route. The advertiser manages its tokens with its JWT:
+
+| Method | Endpoint | Description | Success |
+|---|---|---|---|
+| POST | `/api/advertisers/me/api-tokens` | Create a token: `{ "name": "Shop prod", "lifetime": "THIRTY_DAYS" }` | 201 |
+| GET | `/api/advertisers/me/api-tokens` | List the advertiser's tokens (without their value) | 200 |
+| DELETE | `/api/advertisers/me/api-tokens/{id}` | Revoke a token | 204 |
+
+`lifetime` is `ONE_DAY`, `SEVEN_DAYS`, `THIRTY_DAYS`, `ONE_YEAR` or `NEVER`. The token (`afl_...`) is returned once, at creation,
+and stored only as a SHA-256 hash. Suspending the advertiser revokes all its API tokens permanently.
 
 #### Business rules
 
