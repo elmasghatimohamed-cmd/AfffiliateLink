@@ -58,10 +58,17 @@ public class BudgetServiceImpl implements BudgetService {
             throw new ResourceOwnershipException();
         }
 
-        CampaignBudget budget = campaignBudgetRepository.findById(campaignId)
-                .orElseThrow(() -> new NoSuchElementException("Budget not found"));
+        return campaignBudgetRepository.findById(campaignId)
+                .map(budget -> new BudgetResponse(campaignId, budget.getTotalAmount(),
+                        budget.getCommittedAmount(), budget.remaining()))
+                .orElseGet(() -> untouchedBudget(campaignId));
+    }
 
-        return new BudgetResponse(campaignId, budget.getTotalAmount(),
-                budget.getCommittedAmount(), budget.remaining());
+    private BudgetResponse untouchedBudget(Long campaignId) {
+        BigDecimal total = offerApi.findCampaign(campaignId)
+                .orElseThrow(() -> new NoSuchElementException("Campaign not found"))
+                .budget();
+
+        return new BudgetResponse(campaignId, total, BigDecimal.ZERO, total);
     }
 }

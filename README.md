@@ -4,13 +4,14 @@
 
 AffiliateLink is a REST API built with Spring Boot for managing an affiliate marketing platform.
 
-The application handles three main areas:
+The application handles four main areas:
 
 - **Profiles:** Publisher and Advertiser registration, retrieval, and administrative status management.
 - **Offers:** Offer creation, updating, retrieval, and filtered discovery.
 - **Campaigns:** Campaign creation, retrieval, and lifecycle management.
+- **Affiliation:** Participations, tracked clicks, conversion postbacks, commissions, campaign budgets, and dashboards.
 
-The application follows a modular architecture using Spring Modulith to separate Profile and Offer responsibilities while allowing them to communicate through explicit module APIs and application events.
+The application follows a modular architecture using Spring Modulith to separate Profile, Offer and Affiliate responsibilities while allowing them to communicate through explicit module APIs and application events.
 
 ## Technology Stack
 
@@ -34,6 +35,7 @@ The application is organized into modules:
 
 - **Profile module:** Manages publishers, advertisers, and administrative profile operations.
 - **Offer module:** Manages offers, campaigns, and publisher notifications.
+- **Affiliate module:** Manages participations, clicks, conversions, commissions, campaign budgets, and dashboards. It reads campaign data through `OfferApi`, publishes budget updates that the Offer module listens to, and deactivates participations when a campaign is paused.
 - **Common package:** Contains shared API and exception-handling components.
 
 Each module exposes a public API for communication with other modules. Service contracts are separated from their implementations, allowing controllers and other consumers to depend on interfaces rather than concrete classes.
@@ -483,6 +485,49 @@ Request body:
 
 The campaign status must be a valid `CampaignStatus` value. Invalid lifecycle transitions are rejected by the campaign service.
 
+### 4. Affiliate
+
+#### Endpoints
+
+| Method | Endpoint | Description | Access |
+|---|---|---|---|
+| POST | `/api/campaigns/{id}/participations` | Join an active campaign and get a tracking link code | PUBLISHER |
+| GET | `/r/{code}` | Record a click and redirect (302) to the offer landing page | Public |
+| POST | `/api/postbacks` | Report a conversion for a tracked click (201, or 200 if already recorded) | ADVERTISER, own campaigns |
+| PATCH | `/api/commissions/{id}` | Validate or reject a pending commission | ADVERTISER, own campaigns |
+| GET | `/api/campaigns/{id}/budget` | Total, committed and remaining budget | ADVERTISER, own campaigns |
+| GET | `/api/campaigns/{id}/performance` | Performance of one campaign | ADVERTISER, own campaigns |
+| GET | `/api/publishers/me/dashboard` | Dashboard of the authenticated publisher | PUBLISHER |
+| GET | `/api/advertisers/me/dashboard` | Dashboard of the authenticated advertiser | ADVERTISER |
+
+#### Postback example
+
+```http
+POST /api/postbacks
+Authorization: Bearer <accessToken>
+Content-Type: application/json
+```
+
+```json
+{
+  "clickId": "3f1c2b7e-8a4d-4c55-9a1e-2b6f0d9e7c11",
+  "orderId": "ORD-1001",
+  "type": "VENTE",
+  "orderAmount": 499.90
+}
+```
+
+`type` is `INSCRIPTION` or `VENTE`. `orderAmount` is required for `CPA_PERCENT` campaigns.
+
+#### Business rules
+
+- A postback is idempotent per advertiser and `orderId`: sending it again returns the existing conversion.
+- The click must be billable, at most 30 days old, and belong to an active participation.
+- `CPL` campaigns accept `INSCRIPTION`; `CPA_FIXED` and `CPA_PERCENT` accept `VENTE`; `CPC` accepts both and creates no commission on postback.
+- A commission reserves its amount from the campaign budget; rejecting the commission releases it. When the remaining budget reaches 0, the campaign is paused.
+- Before the first reservation, the budget endpoint returns the campaign budget with nothing committed.
+- Postbacks are rate limited per advertiser (Bucket4j), 5 requests per minute by default. Override with the `POSTBACK_RATE_LIMIT_PER_MINUTE` environment variable.
+
 ## Database Migrations
 
 Flyway manages database schema changes.
@@ -578,6 +623,17 @@ src/
 └── main/
     ├── java/
     │   └── ma/affilatelink/
+    │       ├── affiliate/
+    │       │   ├── config/
+    │       │   ├── controllers/
+    │       │   ├── dto/
+    │       │   ├── entities/
+    │       │   ├── enums/
+    │       │   ├── listeners/
+    │       │   ├── repositories/
+    │       │   ├── services/
+    │       │   │   └── implementation/
+    │       │   └── util/
     │       ├── common/
     │       │   └── exceptions/
     │       ├── offer/
