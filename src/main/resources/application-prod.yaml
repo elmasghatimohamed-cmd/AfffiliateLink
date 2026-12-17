@@ -1,0 +1,12 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_HOST}:${POSTGRES_PORT}/${POSTGRES_DB}
+
+logging:
+  level:
+    ma.affilatelink: INFO
+
+affiliate:
+  rules:
+    billable-click-window: ${BILLABLE_CLICK_WINDOW}
+    attribution-window: ${ATTRIBUTION_WINDOW}

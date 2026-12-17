@@ -1,6 +1,8 @@
 spring:
   application:
     name: affiliate-link
+  profiles:
+    default: dev
 
   mail:
     host: ${MAIL_HOST}
@@ -38,7 +40,6 @@ spring:
 logging:
   level:
     root: INFO
-    ma.affilatelink: DEBUG
   file:
     name: logs/affilatelink.log
   logback:
@@ -62,9 +63,6 @@ app:
 
 affiliate:
   ip-hash-secret: ${IP_HASH_SECRET}
-  rules:
-    billable-click-window: ${BILLABLE_CLICK_WINDOW:10m}
-    attribution-window: ${ATTRIBUTION_WINDOW:30d}
   postback:
     rate-limit:
       requests-per-minute: ${POSTBACK_RATE_LIMIT_PER_MINUTE:5}

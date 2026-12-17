@@ -1,0 +1,8 @@
+logging:
+  level:
+    ma.affilatelink: DEBUG
+
+affiliate:
+  rules:
+    billable-click-window: ${BILLABLE_CLICK_WINDOW:10m}
+    attribution-window: ${ATTRIBUTION_WINDOW:30d}
