@@ -1,5 +1,6 @@
 package ma.affilatelink.affiliate.services.implementation;
 
+import lombok.extern.slf4j.Slf4j;
 import lombok.RequiredArgsConstructor;
 import ma.affilatelink.affiliate.config.AffiliateRulesProperties;
 import ma.affilatelink.affiliate.dto.request.PostbackRequest;
@@ -22,6 +23,7 @@ import java.time.LocalDateTime;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class PostbackServiceImpl implements PostbackService {
@@ -34,6 +36,20 @@ public class PostbackServiceImpl implements PostbackService {
 
     @Override
     public PostbackResult register(Long advertiserId, PostbackRequest request) {
+        try {
+            PostbackResult result = process(advertiserId, request);
+            log.info("Postback processed (advertiserId={}, clickId={}, result={})",
+                    advertiserId, request.clickId(), result.created() ? "accepted" : "duplicate");
+            return result;
+        } catch (InvalidPostbackException | ResourceOwnershipException
+                 | NoSuchElementException | IllegalArgumentException e) {
+            log.warn("Postback refused (advertiserId={}, clickId={}, reason={})",
+                    advertiserId, request.clickId(), e.getMessage());
+            throw e;
+        }
+    }
+
+    private PostbackResult process(Long advertiserId, PostbackRequest request) {
         Optional<Conversion> existing = conversionRepository
                 .findByAdvertiserIdAndOrderId(advertiserId, request.orderId());
         if (existing.isPresent()) {

@@ -1,11 +1,14 @@
 package ma.affilatelink.offer.services.implementation;
 
+import org.springframework.mail.MailException;
+import lombok.extern.slf4j.Slf4j;
 import ma.affilatelink.offer.services.EmailService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Service;
 
+@Slf4j
 @Service
 public class EmailServiceImpl implements EmailService {
 
@@ -29,6 +32,11 @@ public class EmailServiceImpl implements EmailService {
         message.setSubject(subject);
         message.setText(body);
 
-        mailSender.send(message);
+        try {
+            mailSender.send(message);
+        } catch (MailException e) {
+            log.error("Email delivery failed (error={})", e.getClass().getSimpleName());
+            throw e;
+        }
     }
 }

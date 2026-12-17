@@ -1,5 +1,6 @@
 package ma.affilatelink.security.token;
 
+import lombok.extern.slf4j.Slf4j;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -11,6 +12,7 @@ import java.util.Base64;
 import java.util.List;
 import java.util.NoSuchElementException;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class ApiTokenService {
@@ -32,6 +34,9 @@ public class ApiTokenService {
         ApiToken saved = repository.save(new ApiToken(advertiserId, request.name(),
                 RefreshTokenService.hash(rawToken), now, request.lifetime().expiresAt(now)));
 
+        log.info("API token created (tokenId={}, advertiserId={}, expiresAt={})",
+                saved.getId(), advertiserId, saved.getExpiresAt());
+
         return new CreatedApiTokenResponse(saved.getId(), saved.getName(), rawToken, saved.getExpiresAt());
     }
 
@@ -47,5 +52,6 @@ public class ApiTokenService {
         repository.findByIdAndAdvertiserId(tokenId, advertiserId)
                 .orElseThrow(() -> new NoSuchElementException("API token not found"))
                 .revoke(clock.instant());
+        log.info("API token revoked (tokenId={}, advertiserId={})", tokenId, advertiserId);
     }
 }

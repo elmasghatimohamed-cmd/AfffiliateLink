@@ -1,5 +1,6 @@
 package ma.affilatelink.affiliate.services.implementation;
 
+import lombok.extern.slf4j.Slf4j;
 import lombok.RequiredArgsConstructor;
 import ma.affilatelink.affiliate.config.AffiliateRulesProperties;
 import ma.affilatelink.affiliate.dto.response.ClickRedirect;
@@ -21,6 +22,7 @@ import java.time.LocalDateTime;
 import java.util.NoSuchElementException;
 import java.util.UUID;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class ClickServiceImpl implements ClickService {
@@ -53,6 +55,9 @@ public class ClickServiceImpl implements ClickService {
 
         Click click = clickRepository.save(
                 new Click(UUID.randomUUID(), participation, ipHash, billable));
+
+        log.info("Click registered (clickId={}, campaignId={}, billable={})",
+                click.getId(), participation.getCampaignId(), billable);
 
         if (billable && "CPC".equals(terms.payoutModel())) {
             BigDecimal amount = commissionCalculator.amountFor(terms, null);
