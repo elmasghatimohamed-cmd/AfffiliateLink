@@ -25,6 +25,7 @@ public class BudgetMisAJourListener {
 
     private final CampaignRepository campaignRepository;
     private final ma.affilatelink.offer.metrics.CampaignMetrics metrics;
+    private final io.micrometer.observation.ObservationRegistry observations;
 
     @ApplicationModuleListener
     public void on(BudgetMisAJour event) {
@@ -52,8 +53,10 @@ public class BudgetMisAJourListener {
         if (campaign.getStatus() != CampaignStatus.ACTIVE) {
             return;
         }
-        campaign.setStatus(CampaignStatus.PAUSED);
-        campaignRepository.save(campaign);
+        io.micrometer.observation.Observation.createNotStarted("campagne.pause", observations).observe(() -> {
+            campaign.setStatus(CampaignStatus.PAUSED);
+            campaignRepository.save(campaign);
+        });
         metrics.pause("budget_epuise", 1);
         log.info("Campaign ID: {} paused because its remaining budget cannot pay a commission", campaign.getId());
     }

@@ -1,6 +1,9 @@
 spring:
   application:
     name: affiliate-link
+  task:
+    execution:
+      propagate-context: true
   profiles:
     default: dev
 

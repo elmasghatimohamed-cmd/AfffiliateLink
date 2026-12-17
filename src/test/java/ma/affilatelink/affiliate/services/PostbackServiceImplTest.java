@@ -64,7 +64,8 @@ class PostbackServiceImplTest {
     void setUp() {
         postbackService = new PostbackServiceImpl(
                 conversionRepository, clickRepository, offerApi, postbackRecorder,
-                new AffiliateRulesProperties(Duration.ofMinutes(10), Duration.ofDays(30)), metrics);
+                new AffiliateRulesProperties(Duration.ofMinutes(10), Duration.ofDays(30)), metrics,
+                io.micrometer.observation.ObservationRegistry.create());
     }
 
     @Test

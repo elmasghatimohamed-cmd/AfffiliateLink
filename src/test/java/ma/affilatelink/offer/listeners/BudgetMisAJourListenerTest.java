@@ -6,9 +6,9 @@ import ma.affilatelink.offer.entities.Campaign;
 import ma.affilatelink.offer.enums.CampaignStatus;
 import ma.affilatelink.offer.enums.PayoutModel;
 import ma.affilatelink.offer.repositories.CampaignRepository;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -31,8 +31,13 @@ class BudgetMisAJourListenerTest {
     @Mock
     private ma.affilatelink.offer.metrics.CampaignMetrics metrics;
 
-    @InjectMocks
     private BudgetMisAJourListener listener;
+
+    @BeforeEach
+    void setUp() {
+        listener = new BudgetMisAJourListener(campaignRepository, metrics,
+                io.micrometer.observation.ObservationRegistry.create());
+    }
 
     @Test
     void pausesFixedCampaignWhenRemainingIsBelowTheCommission() {

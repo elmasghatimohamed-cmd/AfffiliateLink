@@ -37,6 +37,7 @@ public class PostbackServiceImpl implements PostbackService {
     private final PostbackRecorder postbackRecorder;
     private final AffiliateRulesProperties rules;
     private final AffiliateMetrics metrics;
+    private final io.micrometer.observation.ObservationRegistry observations;
 
     @Override
     public PostbackResult register(Long advertiserId, PostbackRequest request) {
@@ -102,7 +103,9 @@ public class PostbackServiceImpl implements PostbackService {
         }
 
         try {
-            Conversion saved = postbackRecorder.record(click, advertiserId, request, terms);
+            Conversion saved = io.micrometer.observation.Observation
+                    .createNotStarted("postback.enregistrement", observations)
+                    .observe(() -> postbackRecorder.record(click, advertiserId, request, terms));
             return new PostbackResult(toResponse(saved), true);
         } catch (DataIntegrityViolationException e) {
             return conversionRepository
