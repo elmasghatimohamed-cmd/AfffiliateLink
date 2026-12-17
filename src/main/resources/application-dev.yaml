@@ -2,6 +2,14 @@ management:
   tracing:
     sampling:
       probability: 1.0
+  otlp:
+    metrics:
+      export:
+        step: 10s
+  metrics:
+    distribution:
+      percentiles-histogram:
+        affiliate.postbacks: true
 
 logging:
   level:
