@@ -11,8 +11,11 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.util.Optional;
+import java.util.UUID;
 
 public interface CommissionRepository extends JpaRepository<Commission, Long> {
+
+    boolean existsByClick_Id(UUID clickId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select c from Commission c where c.id = :id")

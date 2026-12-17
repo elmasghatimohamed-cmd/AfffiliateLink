@@ -4,6 +4,8 @@ import lombok.RequiredArgsConstructor;
 import ma.affilatelink.affiliate.dto.request.PostbackRequest;
 import ma.affilatelink.affiliate.entities.Click;
 import ma.affilatelink.affiliate.entities.Conversion;
+import ma.affilatelink.affiliate.repositories.ClickRepository;
+import ma.affilatelink.affiliate.repositories.CommissionRepository;
 import ma.affilatelink.affiliate.repositories.ConversionRepository;
 import ma.affilatelink.affiliate.services.CommissionService;
 import ma.affilatelink.affiliate.util.CommissionCalculator;
@@ -13,6 +15,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.util.NoSuchElementException;
 
 @Component
 @RequiredArgsConstructor
@@ -21,14 +24,25 @@ public class PostbackRecorder {
     private final ConversionRepository conversionRepository;
     private final CommissionService commissionService;
     private final CommissionCalculator commissionCalculator;
+    private final ClickRepository clickRepository;
+    private final CommissionRepository commissionRepository;
 
     @Transactional
     public Conversion record(Click click, Long advertiserId, PostbackRequest request, CampaignTerms terms) {
+        boolean cpc = "CPC".equals(terms.payoutModel());
+        if (!cpc) {
+            clickRepository.findByIdForUpdate(click.getId())
+                    .orElseThrow(() -> new NoSuchElementException("Click not found"));
+        }
+
         Conversion conversion = conversionRepository.saveAndFlush(new Conversion(
                 click, advertiserId, request.orderId(), request.type(), request.orderAmount()));
 
-        if ("CPC".equals(terms.payoutModel())) {
+        if (cpc) {
             return conversion;
+        }
+        if (commissionRepository.existsByClick_Id(click.getId())) {
+            throw new InvalidPostbackException("A commission already exists for this click");
         }
 
         BigDecimal amount = commissionCalculator.amountFor(terms, request.orderAmount());
