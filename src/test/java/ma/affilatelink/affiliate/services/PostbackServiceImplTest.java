@@ -1,5 +1,6 @@
 package ma.affilatelink.affiliate.services;
 
+import ma.affilatelink.affiliate.config.AffiliateRulesProperties;
 import ma.affilatelink.affiliate.dto.request.PostbackRequest;
 import ma.affilatelink.affiliate.dto.response.PostbackResult;
 import ma.affilatelink.affiliate.entities.Click;
@@ -14,13 +15,14 @@ import ma.affilatelink.common.exceptions.InvalidPostbackException;
 import ma.affilatelink.common.exceptions.ResourceOwnershipException;
 import ma.affilatelink.offer.api.CampaignTerms;
 import ma.affilatelink.offer.api.OfferApi;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -53,8 +55,14 @@ class PostbackServiceImplTest {
     @Mock
     private PostbackRecorder postbackRecorder;
 
-    @InjectMocks
     private PostbackServiceImpl postbackService;
+
+    @BeforeEach
+    void setUp() {
+        postbackService = new PostbackServiceImpl(
+                conversionRepository, clickRepository, offerApi, postbackRecorder,
+                new AffiliateRulesProperties(Duration.ofMinutes(10), Duration.ofDays(30)));
+    }
 
     @Test
     void recordsValidPostback() {

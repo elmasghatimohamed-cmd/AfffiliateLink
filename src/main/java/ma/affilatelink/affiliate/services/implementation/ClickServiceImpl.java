@@ -1,6 +1,7 @@
 package ma.affilatelink.affiliate.services.implementation;
 
 import lombok.RequiredArgsConstructor;
+import ma.affilatelink.affiliate.config.AffiliateRulesProperties;
 import ma.affilatelink.affiliate.dto.response.ClickRedirect;
 import ma.affilatelink.affiliate.entities.Click;
 import ma.affilatelink.affiliate.entities.Participation;
@@ -16,7 +17,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.NoSuchElementException;
 import java.util.UUID;
@@ -25,14 +25,13 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class ClickServiceImpl implements ClickService {
 
-    private static final Duration BILLABLE_WINDOW = Duration.ofMinutes(10);
-
     private final ParticipationRepository participationRepository;
     private final ClickRepository clickRepository;
     private final IpHasher ipHasher;
     private final OfferApi offerApi;
     private final CommissionService commissionService;
     private final CommissionCalculator commissionCalculator;
+    private final AffiliateRulesProperties rules;
 
     @Override
     @Transactional
@@ -50,7 +49,7 @@ public class ClickServiceImpl implements ClickService {
         String ipHash = ipHasher.hash(ipAddress);
         boolean billable = !clickRepository
                 .existsByParticipation_IdAndIpHashAndBillableTrueAndCreatedAtAfter(
-                        participation.getId(), ipHash, LocalDateTime.now().minus(BILLABLE_WINDOW));
+                        participation.getId(), ipHash, LocalDateTime.now().minus(rules.billableClickWindow()));
 
         Click click = clickRepository.save(
                 new Click(UUID.randomUUID(), participation, ipHash, billable));

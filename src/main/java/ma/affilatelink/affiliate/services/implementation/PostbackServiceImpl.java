@@ -1,6 +1,7 @@
 package ma.affilatelink.affiliate.services.implementation;
 
 import lombok.RequiredArgsConstructor;
+import ma.affilatelink.affiliate.config.AffiliateRulesProperties;
 import ma.affilatelink.affiliate.dto.request.PostbackRequest;
 import ma.affilatelink.affiliate.dto.response.ConversionResponse;
 import ma.affilatelink.affiliate.dto.response.PostbackResult;
@@ -17,7 +18,6 @@ import ma.affilatelink.offer.api.OfferApi;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
-import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.NoSuchElementException;
 import java.util.Optional;
@@ -26,12 +26,11 @@ import java.util.Optional;
 @RequiredArgsConstructor
 public class PostbackServiceImpl implements PostbackService {
 
-    private static final Duration ATTRIBUTION_WINDOW = Duration.ofDays(30);
-
     private final ConversionRepository conversionRepository;
     private final ClickRepository clickRepository;
     private final OfferApi offerApi;
     private final PostbackRecorder postbackRecorder;
+    private final AffiliateRulesProperties rules;
 
     @Override
     public PostbackResult register(Long advertiserId, PostbackRequest request) {
@@ -52,7 +51,7 @@ public class PostbackServiceImpl implements PostbackService {
         if (!click.getParticipation().isActive()) {
             throw new InvalidPostbackException("Campaign is not active");
         }
-        if (click.getCreatedAt().isBefore(LocalDateTime.now().minus(ATTRIBUTION_WINDOW))) {
+        if (click.getCreatedAt().isBefore(LocalDateTime.now().minus(rules.attributionWindow()))) {
             throw new InvalidPostbackException("Attribution window exceeded");
         }
         if (!click.isBillable()) {
