@@ -66,3 +66,31 @@ affiliate:
   postback:
     rate-limit:
       requests-per-minute: ${POSTBACK_RATE_LIMIT_PER_MINUTE:5}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,db
+  health:
+    mail:
+      enabled: false
+  info:
+    env:
+      enabled: true
+
+info:
+  app:
+    name: AffiliateLink
+    description: Affiliate marketing platform connecting advertisers and publishers
+    version: "@project.version@"
+    contact: https://github.com/elmasghatimohamed-cmd
+    developer: Mohamed El Masghati
