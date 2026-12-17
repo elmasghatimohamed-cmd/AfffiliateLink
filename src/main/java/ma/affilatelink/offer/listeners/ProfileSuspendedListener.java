@@ -16,6 +16,7 @@ public class ProfileSuspendedListener {
 
     private final CampaignRepository campaignRepository;
     private final PublisherNotificationService publisherNotificationService;
+    private final ma.affilatelink.offer.metrics.CampaignMetrics metrics;
 
     @ApplicationModuleListener
     public void on(ProfileSuspended event) {
@@ -44,6 +45,7 @@ public class ProfileSuspendedListener {
 
         if (!activeCampaigns.isEmpty()) {
             campaignRepository.saveAll(activeCampaigns);
+            metrics.pause("advertiser_suspendu", activeCampaigns.size());
         }
 
         log.info(

@@ -24,6 +24,7 @@ import java.math.BigDecimal;
 public class BudgetMisAJourListener {
 
     private final CampaignRepository campaignRepository;
+    private final ma.affilatelink.offer.metrics.CampaignMetrics metrics;
 
     @ApplicationModuleListener
     public void on(BudgetMisAJour event) {
@@ -53,6 +54,7 @@ public class BudgetMisAJourListener {
         }
         campaign.setStatus(CampaignStatus.PAUSED);
         campaignRepository.save(campaign);
+        metrics.pause("budget_epuise", 1);
         log.info("Campaign ID: {} paused because its remaining budget cannot pay a commission", campaign.getId());
     }
 }

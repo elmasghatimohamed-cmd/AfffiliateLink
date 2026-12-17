@@ -55,13 +55,16 @@ class PostbackServiceImplTest {
     @Mock
     private PostbackRecorder postbackRecorder;
 
+    @Mock
+    private ma.affilatelink.affiliate.metrics.AffiliateMetrics metrics;
+
     private PostbackServiceImpl postbackService;
 
     @BeforeEach
     void setUp() {
         postbackService = new PostbackServiceImpl(
                 conversionRepository, clickRepository, offerApi, postbackRecorder,
-                new AffiliateRulesProperties(Duration.ofMinutes(10), Duration.ofDays(30)));
+                new AffiliateRulesProperties(Duration.ofMinutes(10), Duration.ofDays(30)), metrics);
     }
 
     @Test
@@ -74,6 +77,7 @@ class PostbackServiceImplTest {
         PostbackResult result = postbackService.register(ADVERTISER_ID, request);
 
         assertTrue(result.created());
+        org.mockito.Mockito.verify(metrics).postback(null, "accepte", "AUCUNE");
     }
 
     @Test
@@ -86,6 +90,7 @@ class PostbackServiceImplTest {
         PostbackResult result = postbackService.register(ADVERTISER_ID, request);
 
         assertFalse(result.created());
+        org.mockito.Mockito.verify(metrics).postback(null, "doublon", "AUCUNE");
         verifyNoInteractions(clickRepository, offerApi, postbackRecorder);
     }
 
@@ -97,6 +102,7 @@ class PostbackServiceImplTest {
         assertThrows(InvalidPostbackException.class,
                 () -> postbackService.register(ADVERTISER_ID, request));
         verifyNoInteractions(postbackRecorder);
+        org.mockito.Mockito.verify(metrics).postback(null, "refuse", "CLIC_NON_FACTURABLE");
     }
 
     @Test
@@ -107,6 +113,7 @@ class PostbackServiceImplTest {
         assertThrows(ResourceOwnershipException.class,
                 () -> postbackService.register(ADVERTISER_ID, request));
         verifyNoInteractions(postbackRecorder);
+        org.mockito.Mockito.verify(metrics).postback(null, "refuse", "AUTRE_MARQUE");
     }
 
     private Click givenClick(boolean billable) {

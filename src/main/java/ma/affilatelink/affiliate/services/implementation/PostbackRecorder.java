@@ -10,6 +10,7 @@ import ma.affilatelink.affiliate.repositories.ConversionRepository;
 import ma.affilatelink.affiliate.services.CommissionService;
 import ma.affilatelink.affiliate.util.CommissionCalculator;
 import ma.affilatelink.common.exceptions.InvalidPostbackException;
+import ma.affilatelink.common.exceptions.RaisonRefus;
 import ma.affilatelink.offer.api.CampaignTerms;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -42,15 +43,15 @@ public class PostbackRecorder {
             return conversion;
         }
         if (commissionRepository.existsByClick_Id(click.getId())) {
-            throw new InvalidPostbackException("A commission already exists for this click");
+            throw new InvalidPostbackException(RaisonRefus.CLIC_DEJA_COMMISSIONNE, "A commission already exists for this click");
         }
 
         BigDecimal amount = commissionCalculator.amountFor(terms, request.orderAmount());
         if (amount.signum() <= 0) {
-            throw new InvalidPostbackException("Commission amount must be positive");
+            throw new InvalidPostbackException(RaisonRefus.MONTANT_INVALIDE, "Commission amount must be positive");
         }
         if (!commissionService.createPending(terms.campaignId(), click, conversion, amount)) {
-            throw new InvalidPostbackException("Insufficient campaign budget");
+            throw new InvalidPostbackException(RaisonRefus.BUDGET_EPUISE, "Insufficient campaign budget");
         }
         return conversion;
     }

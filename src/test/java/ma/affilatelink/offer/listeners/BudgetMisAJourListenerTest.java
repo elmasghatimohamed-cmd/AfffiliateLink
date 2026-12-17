@@ -28,6 +28,9 @@ class BudgetMisAJourListenerTest {
     @Mock
     private CampaignRepository campaignRepository;
 
+    @Mock
+    private ma.affilatelink.offer.metrics.CampaignMetrics metrics;
+
     @InjectMocks
     private BudgetMisAJourListener listener;
 

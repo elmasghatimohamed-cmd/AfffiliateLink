@@ -34,6 +34,7 @@ public class ClickServiceImpl implements ClickService {
     private final CommissionService commissionService;
     private final CommissionCalculator commissionCalculator;
     private final AffiliateRulesProperties rules;
+    private final ma.affilatelink.affiliate.metrics.AffiliateMetrics metrics;
 
     @Override
     @Transactional
@@ -56,6 +57,7 @@ public class ClickServiceImpl implements ClickService {
         Click click = clickRepository.save(
                 new Click(UUID.randomUUID(), participation, ipHash, billable));
 
+        metrics.clic(billable);
         log.info("Click registered (clickId={}, campaignId={}, billable={})",
                 click.getId(), participation.getCampaignId(), billable);
 

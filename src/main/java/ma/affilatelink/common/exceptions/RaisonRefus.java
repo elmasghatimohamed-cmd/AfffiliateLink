@@ -1,0 +1,13 @@
+package ma.affilatelink.common.exceptions;
+
+public enum RaisonRefus {
+    CLIC_INCONNU,
+    AUTRE_MARQUE,
+    FENETRE_DEPASSEE,
+    TYPE_INCOMPATIBLE,
+    BUDGET_EPUISE,
+    CLIC_NON_FACTURABLE,
+    CAMPAGNE_INACTIVE,
+    MONTANT_INVALIDE,
+    CLIC_DEJA_COMMISSIONNE
+}

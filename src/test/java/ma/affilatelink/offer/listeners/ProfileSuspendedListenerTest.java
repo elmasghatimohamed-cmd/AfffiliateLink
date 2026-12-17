@@ -18,15 +18,19 @@ class ProfileSuspendedListenerTest {
     private CampaignRepository campaignRepository;
     private PublisherNotificationService publisherNotificationService;
     private ProfileSuspendedListener listener;
+    private ma.affilatelink.offer.metrics.CampaignMetrics metrics;
 
     @BeforeEach
     void setUp() {
         campaignRepository = mock(CampaignRepository.class);
         publisherNotificationService = mock(PublisherNotificationService.class);
 
+        metrics = mock(ma.affilatelink.offer.metrics.CampaignMetrics.class);
+
         listener = new ProfileSuspendedListener(
                 campaignRepository,
-                publisherNotificationService
+                publisherNotificationService,
+                metrics
         );
     }
 
@@ -53,6 +57,7 @@ class ProfileSuspendedListenerTest {
 
         verify(firstCampaign).setStatus(CampaignStatus.PAUSED);
         verify(secondCampaign).setStatus(CampaignStatus.PAUSED);
+        verify(metrics).pause("advertiser_suspendu", 2);
 
         verify(publisherNotificationService)
                 .prepareSuspensionNotification(advertiserId);

@@ -16,6 +16,7 @@ import org.springframework.web.servlet.HandlerInterceptor;
 class PostbackRateLimitInterceptor implements HandlerInterceptor {
 
     private final ObjectProvider<PostbackRateLimiter> rateLimiter;
+    private final ObjectProvider<ma.affilatelink.affiliate.metrics.AffiliateMetrics> metrics;
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
@@ -25,6 +26,7 @@ class PostbackRateLimitInterceptor implements HandlerInterceptor {
             try {
                 rateLimiter.ifAvailable(limiter -> limiter.check(advertiserId));
             } catch (RateLimitExceededException e) {
+                metrics.ifAvailable(m -> m.postbackLimite());
                 log.warn("Postback rate limited (advertiserId={}, retryAfter={}s)",
                         advertiserId, e.getRetryAfterSeconds());
                 throw e;

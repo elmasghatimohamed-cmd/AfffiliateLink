@@ -30,6 +30,7 @@ public class CommissionServiceImpl implements CommissionService {
     private final BudgetService budgetService;
     private final CommissionRepository commissionRepository;
     private final OfferApi offerApi;
+    private final ma.affilatelink.affiliate.metrics.AffiliateMetrics metrics;
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
@@ -39,6 +40,7 @@ public class CommissionServiceImpl implements CommissionService {
             return false;
         }
         commissionRepository.save(new Commission(campaignId, click, conversion, amount));
+        metrics.commission(conversion);
         log.info("Commission created (campaignId={}, amount={}, status=pending)", campaignId, amount);
         return true;
     }
@@ -69,6 +71,7 @@ public class CommissionServiceImpl implements CommissionService {
         } else {
             commission.validate();
         }
+        metrics.decision(reject);
         log.info("Commission decided (commissionId={}, campaignId={}, advertiserId={}, decision={})",
                 commissionId, commission.getCampaignId(), advertiserId, request.decision());
         return CommissionResponse.from(commission);
