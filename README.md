@@ -36,7 +36,7 @@ The application follows a modular architecture using Spring Modulith to separate
 The application is organized into modules:
 
 - **Profile module:** Manages publishers, advertisers, and administrative profile operations.
-- **Offer module:** Manages offers, campaigns, and publisher notifications.
+- **Offer module:** Manages offers and campaigns.
 - **Affiliate module:** Manages participations, clicks, conversions, commissions, campaign budgets, and dashboards. It reads campaign data through `OfferApi`, publishes budget updates that the Offer module listens to, and deactivates participations when a campaign is paused.
 - **Common package:** Contains shared API and exception-handling components.
 
@@ -65,7 +65,7 @@ Copy `.env.example` to `.env` (ignored by Git) and fill in:
 |---|---|
 | `JWT_SECRET` | HS256 signing key, Base64, at least 256 bits (`openssl rand -base64 32`). The app refuses to start if it is missing or too short. |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Initial administrator, created at startup if absent (password 8–16 characters). |
-| `POSTGRES_*`, `MAIL_*`, `APP_MAIL_FROM` | Database and mail settings. |
+| `POSTGRES_*` | Database settings. |
 
 ### Authentication endpoints
 
@@ -170,7 +170,6 @@ Get-Content .env | Where-Object { $_ -match '^\s*[^#].*=' } | ForEach-Object {
 |---|---|---|
 | `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_PORT` | Database | required |
 | `POSTGRES_HOST` | Database host, `prod` profile only | required in prod |
-| `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `APP_MAIL_FROM` | Outgoing mail | `MAIL_PORT`: 587 |
 | `JWT_SECRET` | HS256 signing key, Base64, at least 256 bits | required |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Initial administrator | required |
 | `IP_HASH_SECRET` | HMAC secret used to hash click IP addresses | required |

@@ -7,18 +7,6 @@ spring:
   profiles:
     default: dev
 
-  mail:
-    host: ${MAIL_HOST}
-    port: ${MAIL_PORT:587}
-    username: ${MAIL_USERNAME}
-    password: ${MAIL_PASSWORD}
-    properties:
-      mail:
-        smtp:
-          auth: true
-          starttls:
-            enable: true
-
   datasource:
     url: jdbc:postgresql://localhost:${POSTGRES_PORT}/${POSTGRES_DB}
     username: ${POSTGRES_USER}
@@ -83,9 +71,6 @@ management:
       group:
         readiness:
           include: readinessState,db
-  health:
-    mail:
-      enabled: false
   info:
     env:
       enabled: true
