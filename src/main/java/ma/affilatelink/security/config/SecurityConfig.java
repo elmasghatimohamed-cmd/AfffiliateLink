@@ -1,15 +1,14 @@
 package ma.affilatelink.security.config;
 
-
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import jakarta.servlet.DispatcherType;
 import ma.affilatelink.security.error.RestAccessDeniedHandler;
 import ma.affilatelink.security.error.RestAuthenticationEntryPoint;
 import ma.affilatelink.profil.api.ProfileApi;
-import ma.affilatelink.security.token.AccessTokenTypeValidator;
-import ma.affilatelink.security.token.AccountStateValidator;
-import ma.affilatelink.security.token.ApiTokenIntrospector;
-import ma.affilatelink.security.token.TokenClaims;
+import ma.affilatelink.security.token.access.AccessTokenTypeValidator;
+import ma.affilatelink.security.token.access.AccountStateValidator;
+import ma.affilatelink.security.token.apitoken.ApiTokenIntrospector;
+import ma.affilatelink.security.token.access.TokenClaims;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.oauth2.server.resource.authentication.OpaqueTokenAuthenticationProvider;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
@@ -19,7 +18,6 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.ProviderManager;
-import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.authorization.AuthorityAuthorizationManager;
 import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.authorization.AuthorizationManager;
@@ -39,7 +37,6 @@ import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationProvider;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
-import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
 
@@ -123,7 +120,6 @@ public class SecurityConfig {
                                 postback.matches(request) ? apiTokenManager : jwtManager));
         return http.build();
     }
-
 
     @Bean
     JwtDecoder jwtDecoder(ProfileApi profileApi) {

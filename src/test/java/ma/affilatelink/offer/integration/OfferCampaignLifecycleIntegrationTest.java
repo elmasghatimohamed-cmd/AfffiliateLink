@@ -11,7 +11,7 @@ import ma.affilatelink.profil.entities.Advertiser;
 import ma.affilatelink.profil.enums.ProfileStatus;
 import ma.affilatelink.profil.repositories.AdvertiserRepository;
 import ma.affilatelink.profil.services.AdminService;
-import ma.affilatelink.security.token.AccessTokenService;
+import ma.affilatelink.security.token.access.AccessTokenService;
 import ma.affilatelink.profil.api.Role;
 import ma.affilatelink.profil.api.ProfileCredentials;
 import org.junit.jupiter.api.Test;

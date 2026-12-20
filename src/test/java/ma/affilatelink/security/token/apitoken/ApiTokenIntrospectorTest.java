@@ -1,4 +1,6 @@
-package ma.affilatelink.security.token;
+package ma.affilatelink.security.token.apitoken;
+
+import ma.affilatelink.security.token.SecureTokens;
 
 import ma.affilatelink.profil.api.ProfileApi;
 import org.junit.jupiter.api.BeforeEach;
@@ -74,9 +76,9 @@ class ApiTokenIntrospectorTest {
     }
 
     private ApiToken givenToken(Instant expiresAt) {
-        ApiToken token = new ApiToken(ADVERTISER_ID, "test", RefreshTokenService.hash(RAW),
+        ApiToken token = new ApiToken(ADVERTISER_ID, "test", SecureTokens.hash(RAW),
                 NOW.minus(1, ChronoUnit.DAYS), expiresAt);
-        when(repository.findByTokenHash(RefreshTokenService.hash(RAW))).thenReturn(Optional.of(token));
+        when(repository.findByTokenHash(SecureTokens.hash(RAW))).thenReturn(Optional.of(token));
         return token;
     }
 }

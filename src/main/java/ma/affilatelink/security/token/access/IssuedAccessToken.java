@@ -1,4 +1,4 @@
-package ma.affilatelink.security.token;
+package ma.affilatelink.security.token.access;
 
 public record IssuedAccessToken(String value, long expiresInSeconds) {
     @Override

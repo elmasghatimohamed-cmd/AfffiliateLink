@@ -1,4 +1,4 @@
-package ma.affilatelink.security.token;
+package ma.affilatelink.security.token.refresh;
 
 import java.time.Instant;
 import java.util.UUID;
