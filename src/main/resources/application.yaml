@@ -44,7 +44,7 @@ server:
 security:
   jwt:
     secret: ${JWT_SECRET}
-    access-token-ttl: 15m
+    access-token-ttl: ${ACCESS_TOKEN_TTL:15m}
     refresh-token-ttl: 7d
 
 app:
