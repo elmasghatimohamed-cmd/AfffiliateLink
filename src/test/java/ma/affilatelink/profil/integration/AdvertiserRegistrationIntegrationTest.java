@@ -8,13 +8,11 @@ import ma.affilatelink.profil.entities.Advertiser;
 import ma.affilatelink.profil.enums.ProfileStatus;
 import ma.affilatelink.profil.repositories.AdvertiserRepository;
 import ma.affilatelink.profil.repositories.ProfileRepository;
-import ma.affilatelink.offer.services.EmailService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.annotation.DirtiesContext;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
@@ -27,11 +25,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest(properties = {
-        "MAIL_HOST=localhost",
-        "MAIL_USERNAME=test",
-        "MAIL_PASSWORD=test"
-})
+@SpringBootTest
 @AutoConfigureMockMvc
 @Testcontainers
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
@@ -59,9 +53,6 @@ class AdvertiserRegistrationIntegrationTest {
 
     @Autowired
     private ProfileRepository profileRepository;
-
-    @MockitoBean
-    private EmailService emailService;
 
     @Test
     void shouldRegisterAdvertiserAndPersistIt() throws Exception {

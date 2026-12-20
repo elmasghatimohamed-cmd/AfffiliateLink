@@ -71,5 +71,6 @@ class SecurityErrorHandlingTest {
         assertThat((String) JsonPath.read(body, "$.message")).isEqualTo(message);
         assertThat((String) JsonPath.read(body, "$.path")).isEqualTo("/api/offers");
         assertThat((Object) JsonPath.read(body, "$.timestamp")).isNotNull();
+        assertThat(body).doesNotContain("\"errors\"");
     }
 }

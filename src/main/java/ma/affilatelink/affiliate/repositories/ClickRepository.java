@@ -5,6 +5,8 @@ import java.util.List;
 import org.springframework.data.repository.query.Param;
 import org.springframework.data.jpa.repository.Query;
 import ma.affilatelink.affiliate.entities.Click;
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 
@@ -16,6 +18,10 @@ public interface ClickRepository extends JpaRepository<Click, UUID> {
 
     @EntityGraph(attributePaths = "participation")
     Optional<Click> findWithParticipationById(UUID id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select c from Click c where c.id = :id")
+    Optional<Click> findByIdForUpdate(@Param("id") UUID id);
 
     boolean existsByParticipation_IdAndIpHashAndBillableTrueAndCreatedAtAfter(
             Long participationId, String ipHash, LocalDateTime since);

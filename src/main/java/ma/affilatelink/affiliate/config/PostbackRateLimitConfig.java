@@ -13,13 +13,17 @@ class PostbackRateLimitConfig implements WebMvcConfigurer {
 
     private final ObjectProvider<PostbackRateLimiter> rateLimiter;
 
-    PostbackRateLimitConfig(ObjectProvider<PostbackRateLimiter> rateLimiter) {
+    private final ObjectProvider<ma.affilatelink.affiliate.metrics.AffiliateMetrics> metrics;
+
+    PostbackRateLimitConfig(ObjectProvider<PostbackRateLimiter> rateLimiter,
+                            ObjectProvider<ma.affilatelink.affiliate.metrics.AffiliateMetrics> metrics) {
         this.rateLimiter = rateLimiter;
+        this.metrics = metrics;
     }
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
-        registry.addInterceptor(new PostbackRateLimitInterceptor(rateLimiter))
+        registry.addInterceptor(new PostbackRateLimitInterceptor(rateLimiter, metrics))
                 .addPathPatterns("/api/postbacks");
     }
 }

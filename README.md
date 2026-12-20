@@ -16,7 +16,7 @@ The application follows a modular architecture using Spring Modulith to separate
 ## Technology Stack
 
 - Java 17
-- Spring Boot 4.1.1
+- Spring Boot 4.1.2
 - Spring Web
 - Spring Data JPA
 - PostgreSQL 16
@@ -28,13 +28,15 @@ The application follows a modular architecture using Spring Modulith to separate
 - JUnit 5 and Mockito
 - JaCoCo
 - SonarQube
+- Spring Boot Actuator, Micrometer, OpenTelemetry
+- Grafana (`grafana/otel-lgtm`: Grafana, Prometheus, Loki, Tempo)
 
 ## Architecture
 
 The application is organized into modules:
 
 - **Profile module:** Manages publishers, advertisers, and administrative profile operations.
-- **Offer module:** Manages offers, campaigns, and publisher notifications.
+- **Offer module:** Manages offers and campaigns.
 - **Affiliate module:** Manages participations, clicks, conversions, commissions, campaign budgets, and dashboards. It reads campaign data through `OfferApi`, publishes budget updates that the Offer module listens to, and deactivates participations when a campaign is paused.
 - **Common package:** Contains shared API and exception-handling components.
 
@@ -63,7 +65,7 @@ Copy `.env.example` to `.env` (ignored by Git) and fill in:
 |---|---|
 | `JWT_SECRET` | HS256 signing key, Base64, at least 256 bits (`openssl rand -base64 32`). The app refuses to start if it is missing or too short. |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Initial administrator, created at startup if absent (password 8–16 characters). |
-| `POSTGRES_*`, `MAIL_*`, `APP_MAIL_FROM` | Database and mail settings. |
+| `POSTGRES_*` | Database settings. |
 
 ### Authentication endpoints
 
@@ -154,70 +156,130 @@ Docker must be running when executing integration tests that use Testcontainers.
 
 ### Environment variables
 
-Create a `.env` file in the project root:
-
-```env
-POSTGRES_DB=DB-NAME
-POSTGRES_USER=USER-NAME
-POSTGRES_PASSWORD=DB-PASSWORD
-POSTGRES_PORT=5432
-```
-
-### Database configuration
-
-The application connects to PostgreSQL using:
-
-```text
-jdbc:postgresql://localhost:${POSTGRES_PORT}/${POSTGRES_DB}
-```
-
-Docker Compose runs PostgreSQL 16 and exposes the database through the configured host port. Database data is persisted using the `postgres_data` volume.
-
-### Start PostgreSQL
+Copy `.env.example` to `.env` (ignored by Git) and fill in the values. Spring Boot does not read `.env` by itself:
+the variables must be present in the process environment (IntelliJ run configuration with the env file, or a PowerShell session as below).
 
 ```powershell
-docker compose up -d
+Get-Content .env | Where-Object { $_ -match '^\s*[^#].*=' } | ForEach-Object {
+    $name, $value = $_ -split '=', 2
+    [Environment]::SetEnvironmentVariable($name.Trim(), $value.Trim(), 'Process')
+}
 ```
 
-Check the container status:
+| Variable | Description | Default |
+|---|---|---|
+| `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_PORT` | Database | required |
+| `POSTGRES_HOST` | Database host, `prod` profile only | required in prod |
+| `JWT_SECRET` | HS256 signing key, Base64, at least 256 bits | required |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Initial administrator | required |
+| `IP_HASH_SECRET` | HMAC secret used to hash click IP addresses | required |
+| `BILLABLE_CLICK_WINDOW` | Delay between two billable clicks (same IP, same link) | `10m` in dev, required in prod |
+| `ATTRIBUTION_WINDOW` | Maximum age of a click for a postback | `30d` in dev, required in prod |
+| `POSTBACK_RATE_LIMIT_PER_MINUTE` | Postbacks per minute and per advertiser | `5` |
+| `LOG_MAX_FILE_SIZE`, `LOG_MAX_HISTORY` | Log rotation | `10MB`, `30` |
+| `OTLP_ENDPOINT` | Base URL of the OTLP collector, without `/v1/...` | required in prod |
+| `TRACING_SAMPLING` | Trace sampling probability (0.0 to 1.0) | `1.0` in dev, required in prod |
 
-```powershell
-docker compose ps
-```
+### Profiles
 
-Validate the Compose configuration:
+The same JAR runs with different profiles. `dev` is used when no profile is given.
 
-```powershell
-docker compose config --quiet
-```
+| Profile | Logs | Traces | Configuration |
+|---|---|---|---|
+| `dev` | `DEBUG` for the application | 100 % sampled, metrics exported every 10 s | Defaults for business rules |
+| `test` | Used by the automated tests | | Test resources, Testcontainers |
+| `prod` | `INFO` for the application | `TRACING_SAMPLING` | Database host, business rules and OTLP endpoint from environment variables, no defaults |
 
 ## Running the Application
 
-Start the application with Maven:
+Start PostgreSQL and the observability stack (Docker Desktop must be running):
 
 ```powershell
-mvn spring-boot:run
+docker compose up -d
+docker compose ps
 ```
 
-The default application port is `8080`.
-
-To use another port:
+Development:
 
 ```powershell
-mvn spring-boot:run "-Dspring-boot.run.arguments=--server.port=YOUR-DESIRED-PORT"
+.\mvnw.cmd spring-boot:run
 ```
 
-### Build the application
+Production profile:
 
 ```powershell
-mvn clean package
+.\mvnw.cmd clean package
+java -jar target/AffiliateLink-0.0.1-SNAPSHOT.jar --spring.profiles.active=prod
 ```
 
-Run the generated JAR:
+The application listens on port `8080`.
 
-```powershell
-java -jar target/AffiliateLink-0.0.1-SNAPSHOT.jar
-```
+## Observability
+
+### Actuator
+
+| Endpoint | Content | Access |
+|---|---|---|
+| `/actuator/health` | Global status, without details | Public |
+| `/actuator/health/liveness` | Is the process alive | Public |
+| `/actuator/health/readiness` | Can it serve traffic (includes the database) | Public |
+| `/actuator/info` | Name, description, version, contact, developer | Public |
+| `/actuator/metrics` | Micrometer metrics | ADMIN (Bearer access token) |
+
+### Logs
+
+Written to the console and to `logs/affilatelink.log`, with `[traceId-spanId]` on each line, and exported over OTLP to Loki.
+They cover clicks, postbacks (accepted, duplicate, refused with the reason), commissions, decisions and campaign pauses.
+
+### Business metrics
+
+| Metric | Type | Tags |
+|---|---|---|
+| `affiliate.clics` | Counter | `facturable` |
+| `affiliate.postbacks` | Timer | `resultat`, `raison` |
+| `affiliate.postbacks.limites` | Counter | none |
+| `affiliate.commissions` | Counter | `modele` |
+| `affiliate.commissions.decisions` | Counter | `decision` |
+| `affiliate.campagnes.pauses` | Counter | `cause` |
+
+Refusal reasons come from the `RaisonRefus` enum. Tags have closed sets of values, no identifier is used as a tag.
+
+### Traces
+
+Traces are exported over OTLP to Tempo. The trace context is propagated to asynchronous listeners, so a postback and the
+campaign pause it triggers share the same `traceId`. Custom spans: `postback.enregistrement`, `campagne.pause`.
+
+### Grafana
+
+- Grafana: http://localhost:3000
+- Dashboard: http://localhost:3000/d/affiliatelink (provisioned from `observability/grafana/`)
+- From a trace to its logs: Drilldown > Traces, open a trace, select a span, then "Logs for this span".
+
+## Demo scenario
+
+With the application and Docker Compose running, using the Postman collection:
+
+1. **Accounts**: log in as admin, register an advertiser and a publisher, activate both, log in with each.
+2. **Campaign**: create an offer and a `CPA_FIXED` campaign (budget 1000, payout 400), activate it, join it as the publisher, create an API token as the advertiser.
+3. **Clicks**: open the tracking link twice. The first click is billable, the second is not. Keep both click IDs.
+4. **Postbacks**, in less than a minute:
+
+| # | Call | Expected |
+|---|---|---|
+| 1 | Valid postback on the **first** click | `201`, commission created |
+| 2 | Same `orderId` again | `200`, duplicate |
+| 3 | Postback on the second click | `409`, `CLIC_NON_FACTURABLE` |
+| 4 | Type `INSCRIPTION` on a `CPA_FIXED` campaign | `409`, `TYPE_INCOMPATIBLE` |
+| 5 | Unknown click ID | `404`, `CLIC_INCONNU` |
+| 6 | Sixth call in the same minute | `429`, rate limited |
+
+5. **Decision**: `PATCH /api/commissions/{id}` with `{"decision":"VALIDER"}` as the advertiser.
+6. **Budget pause**: wait one minute, use a `CPA_PERCENT` campaign (budget 500, payout 50) and send a postback with `orderAmount` 1200 on a new billable click. The postback is refused with `409` and the campaign is paused.
+7. **Suspension pause, last**: with an active campaign, suspend the advertiser as admin (`{"status":"SUSPENDED"}`). This also revokes its tokens, which is why it comes last.
+8. **Observe**: open the dashboard, then open the trace of a refused postback and jump to its logs.
+
+Notes: from the same IP, only the first click on a link within `BILLABLE_CLICK_WINDOW` is billable, so clicking again before step 4
+and using the latest click ID gives `Click is not billable`. Use a new `orderId` for each new sale, otherwise the postback is a duplicate.
 
 ## REST API
 
@@ -538,7 +600,7 @@ and stored only as a SHA-256 hash. Suspending the advertiser revokes all its API
 - A postback is idempotent per advertiser and `orderId`: sending it again returns the existing conversion.
 - The click must be billable, at most 30 days old, and belong to an active participation.
 - `CPL` campaigns accept `INSCRIPTION`; `CPA_FIXED` and `CPA_PERCENT` accept `VENTE`; `CPC` accepts both and creates no commission on postback.
-- A commission reserves its amount from the campaign budget; rejecting the commission releases it. When the remaining budget reaches 0, the campaign is paused.
+- A commission reserves its amount from the campaign budget; rejecting the commission releases it. A click gets at most one commission. The campaign is paused when the remaining budget cannot pay the commission: for fixed models as soon as the remaining budget is below the payout, for `CPA_PERCENT` at 0 or on the first commission that does not fit.
 - Before the first reservation, the budget endpoint returns the campaign budget with nothing committed.
 - Postbacks are rate limited per advertiser (Bucket4j), 5 requests per minute by default. Override with the `POSTBACK_RATE_LIMIT_PER_MINUTE` environment variable.
 

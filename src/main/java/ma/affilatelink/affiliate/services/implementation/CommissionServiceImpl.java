@@ -1,5 +1,6 @@
 package ma.affilatelink.affiliate.services.implementation;
 
+import lombok.extern.slf4j.Slf4j;
 import lombok.RequiredArgsConstructor;
 import ma.affilatelink.affiliate.dto.request.CommissionDecisionRequest;
 import ma.affilatelink.affiliate.dto.response.CommissionResponse;
@@ -21,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.util.NoSuchElementException;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class CommissionServiceImpl implements CommissionService {
@@ -28,14 +30,18 @@ public class CommissionServiceImpl implements CommissionService {
     private final BudgetService budgetService;
     private final CommissionRepository commissionRepository;
     private final OfferApi offerApi;
+    private final ma.affilatelink.affiliate.metrics.AffiliateMetrics metrics;
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public boolean createPending(Long campaignId, Click click, Conversion conversion, BigDecimal amount) {
         if (!budgetService.tryReserve(campaignId, amount)) {
+            log.warn("Commission not created: insufficient budget (campaignId={}, amount={})", campaignId, amount);
             return false;
         }
         commissionRepository.save(new Commission(campaignId, click, conversion, amount));
+        metrics.commission(conversion);
+        log.info("Commission created (campaignId={}, amount={}, status=pending)", campaignId, amount);
         return true;
     }
 
@@ -65,6 +71,9 @@ public class CommissionServiceImpl implements CommissionService {
         } else {
             commission.validate();
         }
+        metrics.decision(reject);
+        log.info("Commission decided (commissionId={}, campaignId={}, advertiserId={}, decision={})",
+                commissionId, commission.getCampaignId(), advertiserId, request.decision());
         return CommissionResponse.from(commission);
     }
 }

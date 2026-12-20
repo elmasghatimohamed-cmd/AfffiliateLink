@@ -6,6 +6,7 @@ import ma.affilatelink.affiliate.entities.CampaignBudget;
 import ma.affilatelink.affiliate.repositories.CampaignBudgetRepository;
 import ma.affilatelink.affiliate.services.BudgetService;
 import ma.affilatelink.common.exceptions.ResourceOwnershipException;
+import ma.affilatelink.offer.api.BudgetInsuffisant;
 import ma.affilatelink.offer.api.BudgetMisAJour;
 import ma.affilatelink.offer.api.CampaignTerms;
 import ma.affilatelink.offer.api.OfferApi;
@@ -32,6 +33,7 @@ public class BudgetServiceImpl implements BudgetService {
                 .orElseThrow(() -> new NoSuchElementException("Budget not found"));
 
         if (!budget.tryCommit(amount)) {
+            eventPublisher.publishEvent(new BudgetInsuffisant(campaignId));
             return false;
         }
 

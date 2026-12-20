@@ -5,6 +5,7 @@ import ma.affilatelink.affiliate.entities.CampaignBudget;
 import ma.affilatelink.affiliate.repositories.CampaignBudgetRepository;
 import ma.affilatelink.affiliate.services.implementation.BudgetServiceImpl;
 import ma.affilatelink.common.exceptions.ResourceOwnershipException;
+import ma.affilatelink.offer.api.BudgetInsuffisant;
 import ma.affilatelink.offer.api.CampaignInfo;
 import ma.affilatelink.offer.api.CampaignTerms;
 import ma.affilatelink.offer.api.OfferApi;
@@ -13,14 +14,17 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
 import java.math.BigDecimal;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -35,6 +39,9 @@ class BudgetServiceImplTest {
 
     @Mock
     private OfferApi offerApi;
+
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
 
     @InjectMocks
     private BudgetServiceImpl budgetService;
@@ -85,6 +92,17 @@ class BudgetServiceImplTest {
         assertThrows(ResourceOwnershipException.class,
                 () -> budgetService.getBudget(ADVERTISER_ID, CAMPAIGN_ID));
         verifyNoInteractions(campaignBudgetRepository);
+    }
+
+    @Test
+    void publishesBudgetInsuffisantWhenReservationFails() {
+        CampaignBudget budget = mock(CampaignBudget.class);
+        when(budget.tryCommit(new BigDecimal("500.00"))).thenReturn(false);
+        when(campaignBudgetRepository.findByIdForUpdate(CAMPAIGN_ID)).thenReturn(Optional.of(budget));
+
+        assertFalse(budgetService.tryReserve(CAMPAIGN_ID, new BigDecimal("500.00")));
+
+        verify(eventPublisher).publishEvent(new BudgetInsuffisant(CAMPAIGN_ID));
     }
 
     private void givenCampaignOwnedBy(Long ownerId) {

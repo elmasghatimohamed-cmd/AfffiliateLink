@@ -1,5 +1,6 @@
 package ma.affilatelink.affiliate.services.implementation;
 
+import lombok.extern.slf4j.Slf4j;
 import lombok.RequiredArgsConstructor;
 import ma.affilatelink.affiliate.dto.response.ParticipationResponse;
 import ma.affilatelink.affiliate.entities.Participation;
@@ -18,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.security.SecureRandom;
 import java.util.NoSuchElementException;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class ParticipationServiceImpl implements ParticipationService {
@@ -51,6 +53,9 @@ public class ParticipationServiceImpl implements ParticipationService {
 
         Participation participation = participationRepository.save(
                 new Participation(publisherId, campaignId, generateLinkCode()));
+
+        log.info("Publisher joined campaign (participationId={}, publisherId={}, campaignId={})",
+                participation.getId(), publisherId, campaignId);
 
         return new ParticipationResponse(
                 participation.getId(),

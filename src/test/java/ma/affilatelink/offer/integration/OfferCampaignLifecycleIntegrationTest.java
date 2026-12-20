@@ -7,7 +7,6 @@ import ma.affilatelink.offer.entities.Campaign;
 import ma.affilatelink.offer.enums.CampaignStatus;
 import ma.affilatelink.offer.enums.PayoutModel;
 import ma.affilatelink.offer.repositories.CampaignRepository;
-import ma.affilatelink.offer.services.EmailService;
 import ma.affilatelink.profil.entities.Advertiser;
 import ma.affilatelink.profil.enums.ProfileStatus;
 import ma.affilatelink.profil.repositories.AdvertiserRepository;
@@ -23,7 +22,6 @@ import org.springframework.http.MediaType;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -40,11 +38,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest(properties = {
-        "MAIL_HOST=localhost",
-        "MAIL_USERNAME=test",
-        "MAIL_PASSWORD=test"
-})
+@SpringBootTest
 @AutoConfigureMockMvc
 @Testcontainers
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
@@ -78,9 +72,6 @@ class OfferCampaignLifecycleIntegrationTest {
 
     @Autowired
     private AccessTokenService accessTokenService;
-
-    @MockitoBean
-    private EmailService emailService;
 
     @Test
     void shouldPausePreviousActiveCampaignWhenAnotherCampaignIsActivated()
