@@ -1,4 +1,6 @@
-package ma.affilatelink.security.token;
+package ma.affilatelink.security.token.apitoken.dto;
+
+import ma.affilatelink.security.token.apitoken.ApiTokenLifetime;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;

@@ -1,4 +1,8 @@
-package ma.affilatelink.security.token;
+package ma.affilatelink.security.token.apitoken;
+
+import ma.affilatelink.security.token.apitoken.dto.ApiTokenResponse;
+import ma.affilatelink.security.token.apitoken.dto.CreateApiTokenRequest;
+import ma.affilatelink.security.token.apitoken.dto.CreatedApiTokenResponse;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;

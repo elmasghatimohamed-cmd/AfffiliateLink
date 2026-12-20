@@ -1,14 +1,17 @@
-package ma.affilatelink.security.token;
+package ma.affilatelink.security.token.apitoken;
+
+import ma.affilatelink.security.token.apitoken.dto.ApiTokenResponse;
+import ma.affilatelink.security.token.apitoken.dto.CreateApiTokenRequest;
+import ma.affilatelink.security.token.apitoken.dto.CreatedApiTokenResponse;
+import ma.affilatelink.security.token.SecureTokens;
 
 import lombok.extern.slf4j.Slf4j;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Instant;
-import java.util.Base64;
 import java.util.List;
 import java.util.NoSuchElementException;
 
@@ -18,21 +21,17 @@ import java.util.NoSuchElementException;
 public class ApiTokenService {
 
     private static final String PREFIX = "afl_";
-    private static final int TOKEN_BYTES = 32;
 
     private final ApiTokenRepository repository;
     private final Clock clock;
-    private final SecureRandom secureRandom = new SecureRandom();
 
     @Transactional
     public CreatedApiTokenResponse create(Long advertiserId, CreateApiTokenRequest request) {
-        byte[] bytes = new byte[TOKEN_BYTES];
-        secureRandom.nextBytes(bytes);
-        String rawToken = PREFIX + Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+        String rawToken = PREFIX + SecureTokens.generate();
 
         Instant now = clock.instant();
         ApiToken saved = repository.save(new ApiToken(advertiserId, request.name(),
-                RefreshTokenService.hash(rawToken), now, request.lifetime().expiresAt(now)));
+                SecureTokens.hash(rawToken), now, request.lifetime().expiresAt(now)));
 
         log.info("API token created (tokenId={}, advertiserId={}, expiresAt={})",
                 saved.getId(), advertiserId, saved.getExpiresAt());

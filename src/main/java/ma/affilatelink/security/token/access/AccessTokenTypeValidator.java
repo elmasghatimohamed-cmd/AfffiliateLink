@@ -1,4 +1,4 @@
-package ma.affilatelink.security.token;
+package ma.affilatelink.security.token.access;
 
 import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.core.OAuth2ErrorCodes;

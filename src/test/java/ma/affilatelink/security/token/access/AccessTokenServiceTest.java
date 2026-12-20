@@ -1,4 +1,4 @@
-package ma.affilatelink.security.token;
+package ma.affilatelink.security.token.access;
 
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import ma.affilatelink.profil.api.ProfileCredentials;

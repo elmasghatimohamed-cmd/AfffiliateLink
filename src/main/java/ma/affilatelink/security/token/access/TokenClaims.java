@@ -1,4 +1,4 @@
-package ma.affilatelink.security.token;
+package ma.affilatelink.security.token.access;
 
 public final class TokenClaims {
 

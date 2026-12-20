@@ -1,5 +1,8 @@
 package ma.affilatelink.security.token;
 
+import ma.affilatelink.security.token.apitoken.ApiTokenRepository;
+import ma.affilatelink.security.token.refresh.RefreshTokenRepository;
+
 import ma.affilatelink.profil.events.ProfileSuspended;
 import org.junit.jupiter.api.Test;
 

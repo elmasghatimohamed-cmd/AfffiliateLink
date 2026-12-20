@@ -1,4 +1,6 @@
-package ma.affilatelink.security.token;
+package ma.affilatelink.security.token.apitoken;
+
+import ma.affilatelink.security.token.SecureTokens;
 
 import lombok.RequiredArgsConstructor;
 import ma.affilatelink.profil.api.ProfileApi;
@@ -25,7 +27,7 @@ public class ApiTokenIntrospector implements OpaqueTokenIntrospector {
 
     @Override
     public OAuth2AuthenticatedPrincipal introspect(String rawToken) {
-        ApiToken token = repository.findByTokenHash(RefreshTokenService.hash(rawToken))
+        ApiToken token = repository.findByTokenHash(SecureTokens.hash(rawToken))
                 .filter(t -> t.isActive(clock.instant()))
                 .filter(t -> profileApi.isAdvertiserActive(t.getAdvertiserId()))
                 .orElseThrow(() -> new BadOpaqueTokenException("Invalid API token"));

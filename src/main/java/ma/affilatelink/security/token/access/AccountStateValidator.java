@@ -1,4 +1,4 @@
-package ma.affilatelink.security.token;
+package ma.affilatelink.security.token.access;
 
 import lombok.extern.slf4j.Slf4j;
 import ma.affilatelink.profil.api.ProfileApi;
@@ -10,7 +10,6 @@ import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
 import org.springframework.security.oauth2.jwt.Jwt;
 
 import java.util.Optional;
-
 
 @Slf4j
 public final class AccountStateValidator implements OAuth2TokenValidator<Jwt> {

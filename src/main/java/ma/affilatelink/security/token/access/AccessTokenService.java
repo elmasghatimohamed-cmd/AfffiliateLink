@@ -1,4 +1,4 @@
-package ma.affilatelink.security.token;
+package ma.affilatelink.security.token.access;
 
 import lombok.RequiredArgsConstructor;
 import ma.affilatelink.profil.api.ProfileCredentials;

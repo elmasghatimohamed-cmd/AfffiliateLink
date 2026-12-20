@@ -1,4 +1,6 @@
-package ma.affilatelink.security.token;
+package ma.affilatelink.security.token.refresh;
+
+import ma.affilatelink.security.token.SecureTokens;
 
 import ma.affilatelink.security.config.JwtProperties;
 import org.junit.jupiter.api.BeforeEach;
@@ -36,7 +38,7 @@ class RefreshTokenServiceTest {
         IssuedRefreshToken issued = service.issueNewFamily(42L);
 
         RefreshToken stored = captureSaved();
-        assertThat(stored.getTokenHash()).isEqualTo(RefreshTokenService.hash(issued.value()));
+        assertThat(stored.getTokenHash()).isEqualTo(SecureTokens.hash(issued.value()));
         assertThat(stored.getTokenHash()).isNotEqualTo(issued.value()).hasSize(64);
         assertThat(stored.getProfileId()).isEqualTo(42L);
     }
@@ -83,7 +85,7 @@ class RefreshTokenServiceTest {
 
     @Test
     void consumeWinsTheConditionalUpdateThenReturnsTheToken() {
-        String hash = RefreshTokenService.hash("raw");
+        String hash = SecureTokens.hash("raw");
         RefreshToken token = new RefreshToken(42L, hash, UUID.randomUUID(), now, now.plus(Duration.ofDays(7)));
         when(repository.consumeIfActive(hash, now)).thenReturn(1);
         when(repository.findByTokenHash(hash)).thenReturn(Optional.of(token));
@@ -104,9 +106,9 @@ class RefreshTokenServiceTest {
     @Test
     void revokeFamilyRevokesTheWholeSession() {
         UUID family = UUID.randomUUID();
-        RefreshToken token = new RefreshToken(42L, RefreshTokenService.hash("raw"), family,
+        RefreshToken token = new RefreshToken(42L, SecureTokens.hash("raw"), family,
                 now, now.plus(Duration.ofDays(7)));
-        when(repository.findByTokenHash(RefreshTokenService.hash("raw"))).thenReturn(Optional.of(token));
+        when(repository.findByTokenHash(SecureTokens.hash("raw"))).thenReturn(Optional.of(token));
 
         service.revokeFamily("raw");
 

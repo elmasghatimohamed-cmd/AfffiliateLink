@@ -1,4 +1,4 @@
-package ma.affilatelink.security.token;
+package ma.affilatelink.security.token.refresh;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
