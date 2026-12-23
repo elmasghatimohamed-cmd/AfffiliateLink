@@ -3,7 +3,7 @@ name: affiliatelink-prod
 services:
   app:
     build: .
-    image: affiliatelink:1.0
+    image: elmasghatimohamed/affiliatelink:1.0
     env_file: .env
     environment:
       SPRING_PROFILES_ACTIVE: prod
