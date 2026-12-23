@@ -1,0 +1,52 @@
+name: affiliatelink-prod
+
+services:
+  app:
+    build: .
+    image: affiliatelink:1.0
+    env_file: .env
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      OTLP_ENDPOINT: http://lgtm:4318
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/actuator/health/readiness"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      retries: 10
+    restart: unless-stopped
+
+  lgtm:
+    image: grafana/otel-lgtm
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - otel_data:/data
+      - ./observability/grafana/dashboards.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/affiliatelink.yaml:ro
+      - ./observability/grafana/dashboards:/otel-lgtm/affiliatelink-dashboards:ro
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  otel_data:
