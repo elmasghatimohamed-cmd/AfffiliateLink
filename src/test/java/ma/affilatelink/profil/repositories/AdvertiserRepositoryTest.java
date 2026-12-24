@@ -37,7 +37,8 @@ class AdvertiserRepositoryTest {
                 "First Company",
                 "Retail",
                 "https://first-company.com",
-                "company@test.com"
+                "company@test.com",
+                "$2a$10$testHashForUnitTestsOnly000000000000000000000000000000"
         );
 
         advertiser.activate();
@@ -57,7 +58,8 @@ class AdvertiserRepositoryTest {
                 "Second Company",
                 "Technology",
                 "https://second-company.com",
-                "second@test.com"
+                "second@test.com",
+                "$2a$10$testHashForUnitTestsOnly000000000000000000000000000000"
         );
 
         Advertiser savedAdvertiser = advertiserRepository.saveAndFlush(advertiser);

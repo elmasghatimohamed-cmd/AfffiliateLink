@@ -1,6 +1,7 @@
 package ma.affilatelink.offer.services;
 
 import ma.affilatelink.common.exceptions.InvalidCampaignStatusException;
+import ma.affilatelink.common.exceptions.ResourceOwnershipException;
 import ma.affilatelink.offer.dto.CampaignCreateRequest;
 import ma.affilatelink.offer.dto.CampaignResponse;
 import ma.affilatelink.offer.dto.CampaignMapper;
@@ -12,6 +13,8 @@ import ma.affilatelink.offer.repositories.CampaignRepository;
 import ma.affilatelink.offer.repositories.OfferRepository;
 import ma.affilatelink.offer.services.implementation.CampaignServiceImpl;
 import ma.affilatelink.profil.api.ProfileApi;
+import ma.affilatelink.profil.api.Role;
+import ma.affilatelink.offer.services.Viewer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -39,6 +42,7 @@ class CampaignServiceTest {
     private static final Long OFFER_ID = 1L;
     private static final Long CAMPAIGN_ID = 10L;
     private static final Long ADVERTISER_ID = 55L;
+    private static final Viewer ADMIN = new Viewer(1L, Role.ADMIN);
 
     @Mock
     private CampaignRepository campaignRepository;
@@ -80,7 +84,7 @@ class CampaignServiceTest {
         )).thenReturn(Optional.empty());
 
         campaignService.updateCampaignStatus(
-                CAMPAIGN_ID,
+                ADVERTISER_ID, CAMPAIGN_ID,
                 CampaignStatus.ACTIVE
         );
 
@@ -99,7 +103,7 @@ class CampaignServiceTest {
         )).thenReturn(Optional.empty());
 
         campaignService.updateCampaignStatus(
-                CAMPAIGN_ID,
+                ADVERTISER_ID, CAMPAIGN_ID,
                 CampaignStatus.ACTIVE
         );
 
@@ -113,7 +117,7 @@ class CampaignServiceTest {
         mockCampaignLookup(campaign);
 
         campaignService.updateCampaignStatus(
-                CAMPAIGN_ID,
+                ADVERTISER_ID, CAMPAIGN_ID,
                 CampaignStatus.PAUSED
         );
 
@@ -130,7 +134,7 @@ class CampaignServiceTest {
         mockCampaignLookup(campaign);
 
         campaignService.updateCampaignStatus(
-                CAMPAIGN_ID,
+                ADVERTISER_ID, CAMPAIGN_ID,
                 CampaignStatus.ENDED
         );
 
@@ -144,7 +148,7 @@ class CampaignServiceTest {
         mockCampaignLookup(campaign);
 
         campaignService.updateCampaignStatus(
-                CAMPAIGN_ID,
+                ADVERTISER_ID, CAMPAIGN_ID,
                 CampaignStatus.ENDED
         );
 
@@ -160,7 +164,7 @@ class CampaignServiceTest {
         assertThrows(
                 InvalidCampaignStatusException.class,
                 () -> campaignService.updateCampaignStatus(
-                        CAMPAIGN_ID,
+                        ADVERTISER_ID, CAMPAIGN_ID,
                         CampaignStatus.PAUSED
                 )
         );
@@ -177,7 +181,7 @@ class CampaignServiceTest {
         assertThrows(
                 InvalidCampaignStatusException.class,
                 () -> campaignService.updateCampaignStatus(
-                        CAMPAIGN_ID,
+                        ADVERTISER_ID, CAMPAIGN_ID,
                         CampaignStatus.ACTIVE
                 )
         );
@@ -190,7 +194,7 @@ class CampaignServiceTest {
         assertThrows(
                 IllegalArgumentException.class,
                 () -> campaignService.updateCampaignStatus(
-                        CAMPAIGN_ID,
+                        ADVERTISER_ID, CAMPAIGN_ID,
                         null
                 )
         );
@@ -210,7 +214,7 @@ class CampaignServiceTest {
         assertThrows(
                 InvalidCampaignStatusException.class,
                 () -> campaignService.updateCampaignStatus(
-                        CAMPAIGN_ID,
+                        ADVERTISER_ID, CAMPAIGN_ID,
                         CampaignStatus.ACTIVE
                 )
         );
@@ -234,7 +238,7 @@ class CampaignServiceTest {
 
         assertDoesNotThrow(
                 () -> campaignService.updateCampaignStatus(
-                        CAMPAIGN_ID,
+                        ADVERTISER_ID, CAMPAIGN_ID,
                         CampaignStatus.ACTIVE
                 )
         );
@@ -260,7 +264,7 @@ class CampaignServiceTest {
         )).thenReturn(Optional.of(previousActiveCampaign));
 
         campaignService.updateCampaignStatus(
-                CAMPAIGN_ID,
+                ADVERTISER_ID, CAMPAIGN_ID,
                 CampaignStatus.ACTIVE
         );
 
@@ -284,7 +288,7 @@ class CampaignServiceTest {
         )).thenReturn(Optional.of(campaign));
 
         campaignService.updateCampaignStatus(
-                CAMPAIGN_ID,
+                ADVERTISER_ID, CAMPAIGN_ID,
                 CampaignStatus.ACTIVE
         );
 
@@ -300,7 +304,7 @@ class CampaignServiceTest {
         assertThrows(
                 NoSuchElementException.class,
                 () -> campaignService.updateCampaignStatus(
-                        CAMPAIGN_ID,
+                        ADVERTISER_ID, CAMPAIGN_ID,
                         CampaignStatus.ACTIVE
                 )
         );
@@ -515,7 +519,7 @@ class CampaignServiceTest {
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
         assertDoesNotThrow(() -> campaignService.createCampaign(
-                OFFER_ID,
+                ADVERTISER_ID, OFFER_ID,
                 request(
                         "Campaign",
                         validStartDate(),
@@ -543,7 +547,7 @@ class CampaignServiceTest {
         NoSuchElementException exception = assertThrows(
                 NoSuchElementException.class,
                 () -> campaignService.createCampaign(
-                        OFFER_ID,
+                        ADVERTISER_ID, OFFER_ID,
                         request(
                                 "Campaign",
                                 validStartDate(),
@@ -575,7 +579,7 @@ class CampaignServiceTest {
                 .thenReturn(response);
 
         List<CampaignResponse> result =
-                campaignService.getCampaigns(null);
+                campaignService.getCampaigns(ADMIN, null);
 
         assertEquals(List.of(response), result);
 
@@ -596,13 +600,63 @@ class CampaignServiceTest {
                 .thenReturn(response);
 
         List<CampaignResponse> result =
-                campaignService.getCampaigns(CampaignStatus.ACTIVE);
+                campaignService.getCampaigns(ADMIN, CampaignStatus.ACTIVE);
 
         assertEquals(List.of(response), result);
 
         verify(campaignRepository).findByStatus(CampaignStatus.ACTIVE);
         verify(campaignRepository, never()).findAll();
         verify(campaignMapper).toResponse(campaign);
+    }
+
+    // SEC-03 / US-08 : visibilité des campagnes selon le rôle, filtrée par le repository
+
+    @Test
+    void advertiserSeesOnlyTheCampaignsOfItsOwnOffers() {
+        Campaign campaign = mock(Campaign.class);
+        CampaignResponse response = mock(CampaignResponse.class);
+        when(campaignRepository.findByOffer_AdvertiserId(ADVERTISER_ID)).thenReturn(List.of(campaign));
+        when(campaignMapper.toResponse(campaign)).thenReturn(response);
+
+        List<CampaignResponse> result =
+                campaignService.getCampaigns(new Viewer(ADVERTISER_ID, Role.ADVERTISER), null);
+
+        assertEquals(List.of(response), result);
+        verify(campaignRepository, never()).findAll();
+        verify(campaignRepository, never()).findByStatus(any());
+    }
+
+    @Test
+    void advertiserStatusFilterStaysLimitedToItsOwnCampaigns() {
+        when(campaignRepository.findByOffer_AdvertiserIdAndStatus(ADVERTISER_ID, CampaignStatus.DRAFT))
+                .thenReturn(List.of());
+
+        campaignService.getCampaigns(new Viewer(ADVERTISER_ID, Role.ADVERTISER), CampaignStatus.DRAFT);
+
+        verify(campaignRepository).findByOffer_AdvertiserIdAndStatus(ADVERTISER_ID, CampaignStatus.DRAFT);
+        verify(campaignRepository, never()).findByStatus(any());
+    }
+
+    @Test
+    void publisherSeesOnlyActiveCampaigns() {
+        Campaign campaign = mock(Campaign.class);
+        CampaignResponse response = mock(CampaignResponse.class);
+        when(campaignRepository.findByStatus(CampaignStatus.ACTIVE)).thenReturn(List.of(campaign));
+        when(campaignMapper.toResponse(campaign)).thenReturn(response);
+        Viewer publisher = new Viewer(7L, Role.PUBLISHER);
+
+        assertEquals(List.of(response), campaignService.getCampaigns(publisher, null));
+        assertEquals(List.of(response), campaignService.getCampaigns(publisher, CampaignStatus.ACTIVE));
+        verify(campaignRepository, never()).findAll();
+    }
+
+    @Test
+    void publisherAskingForANonActiveStatusGetsNothing() {
+        Viewer publisher = new Viewer(7L, Role.PUBLISHER);
+
+        assertTrue(campaignService.getCampaigns(publisher, CampaignStatus.DRAFT).isEmpty());
+        assertTrue(campaignService.getCampaigns(publisher, CampaignStatus.PAUSED).isEmpty());
+        verifyNoInteractions(campaignRepository);
     }
 
     @Test
@@ -652,6 +706,8 @@ class CampaignServiceTest {
     private void mockCampaignLookup(Campaign campaign) {
         when(campaignRepository.findById(CAMPAIGN_ID))
                 .thenReturn(Optional.of(campaign));
+        lenient().when(campaign.getOffer()).thenReturn(offer);
+        lenient().when(offer.getAdvertiserId()).thenReturn(ADVERTISER_ID);
     }
 
     /**
@@ -693,7 +749,7 @@ class CampaignServiceTest {
     private void assertInvalidRequest(CampaignCreateRequest request) {
         assertThrows(
                 IllegalArgumentException.class,
-                () -> campaignService.createCampaign(OFFER_ID, request)
+                () -> campaignService.createCampaign(ADVERTISER_ID, OFFER_ID, request)
         );
 
         verify(campaignRepository, never()).save(any());
@@ -723,5 +779,26 @@ class CampaignServiceTest {
 
     private LocalDate validEndDate() {
         return LocalDate.now().plusDays(10);
+    }
+
+    @Test
+    void shouldRefuseCampaignCreationOnAnotherAdvertisersOffer() {
+        when(offerRepository.findById(OFFER_ID)).thenReturn(Optional.of(offer));
+        when(offer.getAdvertiserId()).thenReturn(ADVERTISER_ID);
+
+        assertThrows(ResourceOwnershipException.class, () -> campaignService.createCampaign(99L, OFFER_ID,
+                request("Campaign", validStartDate(), validEndDate(), BigDecimal.valueOf(100),
+                        PayoutModel.CPC, BigDecimal.valueOf(5))));
+        verify(campaignRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldRefuseStatusChangeOnAnotherAdvertisersCampaign() {
+        Campaign campaign = mockCampaign(CampaignStatus.ACTIVE);
+        mockCampaignLookup(campaign);
+
+        assertThrows(ResourceOwnershipException.class,
+                () -> campaignService.updateCampaignStatus(99L, CAMPAIGN_ID, CampaignStatus.PAUSED));
+        verify(campaign, never()).setStatus(any());
     }
 }

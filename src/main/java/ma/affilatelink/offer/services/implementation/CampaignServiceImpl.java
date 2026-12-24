@@ -3,6 +3,7 @@ package ma.affilatelink.offer.services.implementation;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import ma.affilatelink.common.exceptions.InvalidCampaignStatusException;
+import ma.affilatelink.common.exceptions.ResourceOwnershipException;
 import ma.affilatelink.offer.dto.CampaignCreateRequest;
 import ma.affilatelink.offer.dto.CampaignMapper;
 import ma.affilatelink.offer.dto.CampaignResponse;
@@ -12,6 +13,7 @@ import ma.affilatelink.offer.enums.CampaignStatus;
 import ma.affilatelink.offer.repositories.CampaignRepository;
 import ma.affilatelink.offer.repositories.OfferRepository;
 import ma.affilatelink.offer.services.CampaignService;
+import ma.affilatelink.offer.services.Viewer;
 import ma.affilatelink.profil.api.ProfileApi;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,6 +22,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.NoSuchElementException;
+import java.util.Objects;
 import java.util.Optional;
 
 @Slf4j
@@ -36,6 +39,7 @@ public class CampaignServiceImpl implements CampaignService {
     @Override
     @Transactional
     public CampaignResponse createCampaign(
+            Long advertiserId,
             Long offerId,
             CampaignCreateRequest request
     ) {
@@ -44,6 +48,11 @@ public class CampaignServiceImpl implements CampaignService {
                 .orElseThrow(() -> new NoSuchElementException(
                         "Offer not found with id: " + offerId
                 ));
+
+        if (!Objects.equals(offer.getAdvertiserId(), advertiserId)) {
+            log.warn("Campaign creation refused: not the owner (offerId={}, advertiserId={})", offerId, advertiserId);
+            throw new ResourceOwnershipException();
+        }
 
         if (!profileApi.isAdvertiserActive(offer.getAdvertiserId())) {
             throw new NoSuchElementException(
@@ -78,12 +87,21 @@ public class CampaignServiceImpl implements CampaignService {
     }
 
     @Override
-    public List<CampaignResponse> getCampaigns(CampaignStatus status) {
-        log.debug("Retrieving campaigns with status filter: {}", status);
+    public List<CampaignResponse> getCampaigns(Viewer viewer, CampaignStatus status) {
+        log.debug("Retrieving campaigns with status filter: {} (profileId={}, role={})",
+                status, viewer.id(), viewer.role());
 
-        List<Campaign> campaigns = status == null
-                ? campaignRepository.findAll()
-                : campaignRepository.findByStatus(status);
+        List<Campaign> campaigns = switch (viewer.role()) {
+            case ADMIN -> status == null
+                    ? campaignRepository.findAll()
+                    : campaignRepository.findByStatus(status);
+            case ADVERTISER -> status == null
+                    ? campaignRepository.findByOffer_AdvertiserId(viewer.id())
+                    : campaignRepository.findByOffer_AdvertiserIdAndStatus(viewer.id(), status);
+            case PUBLISHER -> status == null || status == CampaignStatus.ACTIVE
+                    ? campaignRepository.findByStatus(CampaignStatus.ACTIVE)
+                    : List.of();
+        };
 
         log.debug("Retrieved {} campaigns", campaigns.size());
 
@@ -95,6 +113,7 @@ public class CampaignServiceImpl implements CampaignService {
     @Override
     @Transactional
     public void updateCampaignStatus(
+            Long advertiserId,
             Long campaignId,
             CampaignStatus newStatus
     ) {
@@ -123,6 +142,11 @@ public class CampaignServiceImpl implements CampaignService {
 
         CampaignStatus currentStatus = campaign.getStatus();
 
+        if (!Objects.equals(campaign.getOffer().getAdvertiserId(), advertiserId)) {
+            log.warn("Campaign status change refused: not the owner (campaignId={}, advertiserId={})", campaignId, advertiserId);
+            throw new ResourceOwnershipException();
+        }
+
         if (!isAllowedTransition(currentStatus, newStatus)) {
             throw new InvalidCampaignStatusException(
                     "Invalid campaign status transition: "
@@ -144,6 +168,7 @@ public class CampaignServiceImpl implements CampaignService {
                     !activeCampaign.getId().equals(campaign.getId())
             ).ifPresent(activeCampaign -> {
                 activeCampaign.setStatus(CampaignStatus.PAUSED);
+                campaignRepository.save(activeCampaign);
 
                 log.info(
                         "Campaign ID: {} automatically paused because campaign ID: {} is being activated",
@@ -154,6 +179,7 @@ public class CampaignServiceImpl implements CampaignService {
         }
 
         campaign.setStatus(newStatus);
+        campaignRepository.save(campaign);
 
         log.info(
                 "Campaign ID: {} status changed from {} to {}",

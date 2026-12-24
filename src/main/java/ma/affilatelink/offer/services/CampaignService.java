@@ -10,13 +10,15 @@ import java.util.Optional;
 public interface CampaignService {
 
     CampaignResponse createCampaign(
+            Long advertiserId,
             Long offerId,
             CampaignCreateRequest request
     );
 
-    List<CampaignResponse> getCampaigns(CampaignStatus status);
+    List<CampaignResponse> getCampaigns(Viewer viewer, CampaignStatus status);
 
     void updateCampaignStatus(
+            Long advertiserId,
             Long campaignId,
             CampaignStatus newStatus
     );

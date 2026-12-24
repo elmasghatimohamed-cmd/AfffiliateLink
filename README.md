@@ -4,18 +4,19 @@
 
 AffiliateLink is a REST API built with Spring Boot for managing an affiliate marketing platform.
 
-The application handles three main areas:
+The application handles four main areas:
 
 - **Profiles:** Publisher and Advertiser registration, retrieval, and administrative status management.
 - **Offers:** Offer creation, updating, retrieval, and filtered discovery.
 - **Campaigns:** Campaign creation, retrieval, and lifecycle management.
+- **Affiliation:** Participations, tracked clicks, conversion postbacks, commissions, campaign budgets, and dashboards.
 
-The application follows a modular architecture using Spring Modulith to separate Profile and Offer responsibilities while allowing them to communicate through explicit module APIs and application events.
+The application follows a modular architecture using Spring Modulith to separate Profile, Offer and Affiliate responsibilities while allowing them to communicate through explicit module APIs and application events.
 
 ## Technology Stack
 
 - Java 17
-- Spring Boot 4.1.1
+- Spring Boot 4.1.2
 - Spring Web
 - Spring Data JPA
 - PostgreSQL 16
@@ -27,18 +28,118 @@ The application follows a modular architecture using Spring Modulith to separate
 - JUnit 5 and Mockito
 - JaCoCo
 - SonarQube
+- Spring Boot Actuator, Micrometer, OpenTelemetry
+- Grafana (`grafana/otel-lgtm`: Grafana, Prometheus, Loki, Tempo)
 
 ## Architecture
 
 The application is organized into modules:
 
 - **Profile module:** Manages publishers, advertisers, and administrative profile operations.
-- **Offer module:** Manages offers, campaigns, and publisher notifications.
+- **Offer module:** Manages offers and campaigns.
+- **Affiliate module:** Manages participations, clicks, conversions, commissions, campaign budgets, and dashboards. It reads campaign data through `OfferApi`, publishes budget updates that the Offer module listens to, and deactivates participations when a campaign is paused.
 - **Common package:** Contains shared API and exception-handling components.
 
 Each module exposes a public API for communication with other modules. Service contracts are separated from their implementations, allowing controllers and other consumers to depend on interfaces rather than concrete classes.
 
 The Profile module also publishes a `ProfileSuspended` event. The Offer module listens for this event and handles the corresponding campaign suspension workflow.
+
+## Security
+
+Stateless JWT authentication built on Spring Security's **OAuth2 Resource Server** support
+(Nimbus `JwtEncoder` / `JwtDecoder`, HS256). No custom JWT filter: the framework's
+`BearerTokenAuthenticationFilter` reads and validates the token.
+
+- **Access token**: signed JWT, valid **15 minutes**. Claims: `sub` (profile id), `role`, `ver`, `type=access`, `iat`, `exp`. No e-mail, no password.
+  On every request the token is also checked against the account: it must be `ACTIVE` and `ver` must equal the profile's current `token_version`.
+  Suspending an account increments `token_version` and revokes its refresh tokens, so every token issued before the suspension is refused at once, even after reactivation.
+- **Refresh token**: opaque random value (256 bits), valid **7 days**, stored only as a SHA-256 hash, **rotated on every use** (the previous one is revoked).
+- **Roles**: `ADMIN`, `ADVERTISER`, `PUBLISHER`. Everything not explicitly allowed is denied.
+- **Passwords**: BCrypt hashes, 8 to 16 characters, never returned or logged. E-mails are normalized (trimmed, lower-case) at registration.
+
+### Security configuration
+
+Copy `.env.example` to `.env` (ignored by Git) and fill in:
+
+| Variable | Description |
+|---|---|
+| `JWT_SECRET` | HS256 signing key, Base64, at least 256 bits (`openssl rand -base64 32`). The app refuses to start if it is missing or too short. |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Initial administrator, created at startup if absent (password 8–16 characters). |
+| `POSTGRES_*` | Database settings. |
+
+### Authentication endpoints
+
+| Endpoint | Body | Responses |
+|---|---|---|
+| `POST /api/advertisers`, `POST /api/publishers` | profile + `password` | `201` account created as `PENDING` (an admin must activate it) · `409` e-mail already used |
+| `POST /api/auth/login` | `{ "email", "password" }` | `200` `{ accessToken, refreshToken, tokenType: "Bearer", expiresIn: 900 }` · `401` Invalid email or password · `403` Account is not active · `400` |
+| `POST /api/auth/refresh` | `{ "refreshToken" }` | `200` new token pair · `401` Invalid refresh token (unknown, expired, revoked or already used) · `403` Account is not active |
+| `POST /api/auth/logout` | `{ "refreshToken" }` | `204` always (revokes the whole session) · `400` |
+
+Protected routes expect `Authorization: Bearer <accessToken>`.
+
+### Role matrix
+
+| Route | Allowed roles |
+|---|---|
+| `POST /api/offers`, `PUT /api/offers/{id}` | ADVERTISER, on its own offers only |
+| `POST /api/offres/{id}/campaigns`, `PATCH /api/campaigns/{id}/status` | ADVERTISER, on its own offers only |
+| `GET /api/offers`, `/api/offers/{id}`, `/api/campaigns`, `/api/advertisers`, `/api/advertisers/{id}` | Any authenticated user (campaign visibility depends on the role, see below) |
+| `GET /api/publishers` | ADVERTISER, ADMIN |
+| `GET /api/publishers/{id}` | ADVERTISER, ADMIN; PUBLISHER for its own profile only |
+| `PATCH /api/admin/profiles/{id}/status` | ADMIN |
+
+Any other route or method is denied (`403` when authenticated, `401` otherwise).
+
+**Data ownership**: the owner of an offer or campaign is always the authenticated user (token `sub`).
+An `advertiserId` sent in the request body is ignored; modifying another advertiser's offer or campaign returns `403`.
+
+**Campaign visibility** (`GET /api/campaigns` and campaigns included in offers), applied in the services and repository:
+an advertiser sees the campaigns of its own offers (all statuses), a publisher sees `ACTIVE` campaigns only, an admin sees all.
+
+**Refresh rotation** is atomic: the old refresh token is consumed by a single conditional `UPDATE`, so when several
+requests present the same token at the same time, exactly one gets `200` and the others `401`.
+
+### 401 vs 403
+
+- **401 Unauthorized**: the caller is not authenticated: missing, malformed, tampered or expired token
+  (`AuthenticationEntryPoint`, with `WWW-Authenticate: Bearer`), or wrong credentials at login.
+- **403 Forbidden**: the caller is authenticated but not allowed: wrong role (`AccessDeniedHandler`),
+  not the owner of the resource, or account not active.
+
+Both use the same JSON format as every other API error: `timestamp`, `status`, `error`, `message`, `path`.
+
+### Request path
+
+`DelegatingFilterProxy` → `FilterChainProxy` → `SecurityFilterChain` → … → **`BearerTokenAuthenticationFilter`**
+(reads the Bearer header, validates signature, algorithm, expiry and `type`) → … → **`AuthorizationFilter`** (role matrix)
+→ `DispatcherServlet` → controller → service (ownership check).
+A refused token stops at `BearerTokenAuthenticationFilter` (401); a refused role stops at `AuthorizationFilter` (403).
+Full diagrams of the authorized, 401 and 403 paths: [`docs/filter-chain.md`](docs/filter-chain.md).
+
+### Logs and personal data (law 09-08)
+
+Logs contain technical identifiers only (profile id, token family id). E-mails, names, passwords,
+hashes and tokens are never logged; request DTOs mask sensitive fields in `toString()`.
+
+### Security tests
+
+`./mvnw test` runs, among others: `AuthServiceTest` (login, refresh, logout), `AccessTokenServiceTest`,
+`AccessTokenValidationTest` (expired, tampered, other key, `alg: none`, refresh-type token),
+`RefreshTokenServiceTest`, `SecurityErrorHandlingTest` (401/403 format), ownership tests in
+`OfferServiceTest` and `CampaignServiceTest`, e-mail normalization in `AdvertiserServiceTest` and
+`PublisherServiceTest`, `AccountStateValidatorTest`, `PublisherSelfAccessRuleTest`, and `ModularityTest`.
+
+### References
+
+- Spring Security architecture: https://docs.spring.io/spring-security/reference/servlet/architecture.html
+- OAuth2 Resource Server (JWT): https://docs.spring.io/spring-security/reference/servlet/oauth2/resource-server/jwt.html
+- Authorize HTTP requests: https://docs.spring.io/spring-security/reference/servlet/authorization/authorize-http-requests.html
+- Password storage: https://docs.spring.io/spring-security/reference/features/authentication/password-storage.html
+- Spring Modulith: https://docs.spring.io/spring-modulith/reference/
+- OWASP JWT Cheat Sheet: https://cheatsheetseries.owasp.org/cheatsheets/JSON_Web_Token_for_Java_Cheat_Sheet.html
+- OWASP Password Storage Cheat Sheet: https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html
+- RFC 7519 (JWT), RFC 6750 (Bearer token usage), RFC 7009 (token revocation), RFC 6749 §5.1 (`Cache-Control: no-store`)
 
 ## Prerequisites
 
@@ -55,70 +156,130 @@ Docker must be running when executing integration tests that use Testcontainers.
 
 ### Environment variables
 
-Create a `.env` file in the project root:
-
-```env
-POSTGRES_DB=DB-NAME
-POSTGRES_USER=USER-NAME
-POSTGRES_PASSWORD=DB-PASSWORD
-POSTGRES_PORT=5432
-```
-
-### Database configuration
-
-The application connects to PostgreSQL using:
-
-```text
-jdbc:postgresql://localhost:${POSTGRES_PORT}/${POSTGRES_DB}
-```
-
-Docker Compose runs PostgreSQL 16 and exposes the database through the configured host port. Database data is persisted using the `postgres_data` volume.
-
-### Start PostgreSQL
+Copy `.env.example` to `.env` (ignored by Git) and fill in the values. Spring Boot does not read `.env` by itself:
+the variables must be present in the process environment (IntelliJ run configuration with the env file, or a PowerShell session as below).
 
 ```powershell
-docker compose up -d
+Get-Content .env | Where-Object { $_ -match '^\s*[^#].*=' } | ForEach-Object {
+    $name, $value = $_ -split '=', 2
+    [Environment]::SetEnvironmentVariable($name.Trim(), $value.Trim(), 'Process')
+}
 ```
 
-Check the container status:
+| Variable | Description | Default |
+|---|---|---|
+| `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_PORT` | Database | required |
+| `POSTGRES_HOST` | Database host, `prod` profile only | required in prod |
+| `JWT_SECRET` | HS256 signing key, Base64, at least 256 bits | required |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Initial administrator | required |
+| `IP_HASH_SECRET` | HMAC secret used to hash click IP addresses | required |
+| `BILLABLE_CLICK_WINDOW` | Delay between two billable clicks (same IP, same link) | `10m` in dev, required in prod |
+| `ATTRIBUTION_WINDOW` | Maximum age of a click for a postback | `30d` in dev, required in prod |
+| `POSTBACK_RATE_LIMIT_PER_MINUTE` | Postbacks per minute and per advertiser | `5` |
+| `LOG_MAX_FILE_SIZE`, `LOG_MAX_HISTORY` | Log rotation | `10MB`, `30` |
+| `OTLP_ENDPOINT` | Base URL of the OTLP collector, without `/v1/...` | required in prod |
+| `TRACING_SAMPLING` | Trace sampling probability (0.0 to 1.0) | `1.0` in dev, required in prod |
 
-```powershell
-docker compose ps
-```
+### Profiles
 
-Validate the Compose configuration:
+The same JAR runs with different profiles. `dev` is used when no profile is given.
 
-```powershell
-docker compose config --quiet
-```
+| Profile | Logs | Traces | Configuration |
+|---|---|---|---|
+| `dev` | `DEBUG` for the application | 100 % sampled, metrics exported every 10 s | Defaults for business rules |
+| `test` | Used by the automated tests | | Test resources, Testcontainers |
+| `prod` | `INFO` for the application | `TRACING_SAMPLING` | Database host, business rules and OTLP endpoint from environment variables, no defaults |
 
 ## Running the Application
 
-Start the application with Maven:
+Start PostgreSQL and the observability stack (Docker Desktop must be running):
 
 ```powershell
-mvn spring-boot:run
+docker compose up -d
+docker compose ps
 ```
 
-The default application port is `8080`.
-
-To use another port:
+Development:
 
 ```powershell
-mvn spring-boot:run "-Dspring-boot.run.arguments=--server.port=YOUR-DESIRED-PORT"
+.\mvnw.cmd spring-boot:run
 ```
 
-### Build the application
+Production profile:
 
 ```powershell
-mvn clean package
+.\mvnw.cmd clean package
+java -jar target/AffiliateLink-0.0.1-SNAPSHOT.jar --spring.profiles.active=prod
 ```
 
-Run the generated JAR:
+The application listens on port `8080`.
 
-```powershell
-java -jar target/AffiliateLink-0.0.1-SNAPSHOT.jar
-```
+## Observability
+
+### Actuator
+
+| Endpoint | Content | Access |
+|---|---|---|
+| `/actuator/health` | Global status, without details | Public |
+| `/actuator/health/liveness` | Is the process alive | Public |
+| `/actuator/health/readiness` | Can it serve traffic (includes the database) | Public |
+| `/actuator/info` | Name, description, version, contact, developer | Public |
+| `/actuator/metrics` | Micrometer metrics | ADMIN (Bearer access token) |
+
+### Logs
+
+Written to the console and to `logs/affilatelink.log`, with `[traceId-spanId]` on each line, and exported over OTLP to Loki.
+They cover clicks, postbacks (accepted, duplicate, refused with the reason), commissions, decisions and campaign pauses.
+
+### Business metrics
+
+| Metric | Type | Tags |
+|---|---|---|
+| `affiliate.clics` | Counter | `facturable` |
+| `affiliate.postbacks` | Timer | `resultat`, `raison` |
+| `affiliate.postbacks.limites` | Counter | none |
+| `affiliate.commissions` | Counter | `modele` |
+| `affiliate.commissions.decisions` | Counter | `decision` |
+| `affiliate.campagnes.pauses` | Counter | `cause` |
+
+Refusal reasons come from the `RaisonRefus` enum. Tags have closed sets of values, no identifier is used as a tag.
+
+### Traces
+
+Traces are exported over OTLP to Tempo. The trace context is propagated to asynchronous listeners, so a postback and the
+campaign pause it triggers share the same `traceId`. Custom spans: `postback.enregistrement`, `campagne.pause`.
+
+### Grafana
+
+- Grafana: http://localhost:3000
+- Dashboard: http://localhost:3000/d/affiliatelink (provisioned from `observability/grafana/`)
+- From a trace to its logs: Drilldown > Traces, open a trace, select a span, then "Logs for this span".
+
+## Demo scenario
+
+With the application and Docker Compose running, using the Postman collection:
+
+1. **Accounts**: log in as admin, register an advertiser and a publisher, activate both, log in with each.
+2. **Campaign**: create an offer and a `CPA_FIXED` campaign (budget 1000, payout 400), activate it, join it as the publisher, create an API token as the advertiser.
+3. **Clicks**: open the tracking link twice. The first click is billable, the second is not. Keep both click IDs.
+4. **Postbacks**, in less than a minute:
+
+| # | Call | Expected |
+|---|---|---|
+| 1 | Valid postback on the **first** click | `201`, commission created |
+| 2 | Same `orderId` again | `200`, duplicate |
+| 3 | Postback on the second click | `409`, `CLIC_NON_FACTURABLE` |
+| 4 | Type `INSCRIPTION` on a `CPA_FIXED` campaign | `409`, `TYPE_INCOMPATIBLE` |
+| 5 | Unknown click ID | `404`, `CLIC_INCONNU` |
+| 6 | Sixth call in the same minute | `429`, rate limited |
+
+5. **Decision**: `PATCH /api/commissions/{id}` with `{"decision":"VALIDER"}` as the advertiser.
+6. **Budget pause**: wait one minute, use a `CPA_PERCENT` campaign (budget 500, payout 50) and send a postback with `orderAmount` 1200 on a new billable click. The postback is refused with `409` and the campaign is paused.
+7. **Suspension pause, last**: with an active campaign, suspend the advertiser as admin (`{"status":"SUSPENDED"}`). This also revokes its tokens, which is why it comes last.
+8. **Observe**: open the dashboard, then open the trace of a refused postback and jump to its logs.
+
+Notes: from the same IP, only the first click on a link within `BILLABLE_CLICK_WINDOW` is billable, so clicking again before step 4
+and using the latest click ID gives `Click is not billable`. Use a new `orderId` for each new sale, otherwise the postback is a duplicate.
 
 ## REST API
 
@@ -127,6 +288,9 @@ Base URL:
 ```text
 http://localhost:8080
 ```
+
+All routes except registration (`POST /api/advertisers`, `POST /api/publishers`) and `/api/auth/*` require
+`Authorization: Bearer <accessToken>`. See [Security](#security) for the role matrix.
 
 ### 1. Profile Management
 
@@ -235,7 +399,6 @@ Request body:
 
 ```json
 {
-  "advertiserId": 19,
   "title": "Beauty Essentials",
   "description": "Essential products for everyday care.",
   "landingUrl": "https://example.com/beauty",
@@ -247,7 +410,7 @@ Request body:
 }
 ```
 
-The request requires a positive advertiser ID, a title, description, valid landing URL, niche, and tags.
+The request requires a title, description, valid landing URL, niche, and tags. The owner of the offer is the authenticated advertiser (token `sub`): an `advertiserId` sent in the body is ignored.
 
 **Update an offer**
 
@@ -384,6 +547,63 @@ Request body:
 
 The campaign status must be a valid `CampaignStatus` value. Invalid lifecycle transitions are rejected by the campaign service.
 
+### 4. Affiliate
+
+#### Endpoints
+
+| Method | Endpoint | Description | Access |
+|---|---|---|---|
+| POST | `/api/campaigns/{id}/participations` | Join an active campaign and get a tracking link code | PUBLISHER |
+| GET | `/r/{code}` | Record a click and redirect (302) to the offer landing page | Public |
+| POST | `/api/postbacks` | Report a conversion for a tracked click (201, or 200 if already recorded) | API token, own campaigns |
+| PATCH | `/api/commissions/{id}` | Validate or reject a pending commission | ADVERTISER, own campaigns |
+| GET | `/api/campaigns/{id}/budget` | Total, committed and remaining budget | ADVERTISER, own campaigns |
+| GET | `/api/campaigns/{id}/performance` | Performance of one campaign | ADVERTISER, own campaigns |
+| GET | `/api/publishers/me/dashboard` | Dashboard of the authenticated publisher | PUBLISHER |
+| GET | `/api/advertisers/me/dashboard` | Dashboard of the authenticated advertiser | ADVERTISER |
+
+#### Postback example
+
+```http
+POST /api/postbacks
+Authorization: Bearer <apiToken>
+Content-Type: application/json
+```
+
+```json
+{
+  "clickId": "3f1c2b7e-8a4d-4c55-9a1e-2b6f0d9e7c11",
+  "orderId": "ORD-1001",
+  "type": "VENTE",
+  "orderAmount": 499.90
+}
+```
+
+`type` is `INSCRIPTION` or `VENTE`. `orderAmount` is required for `CPA_PERCENT` campaigns.
+
+#### API tokens
+
+`POST /api/postbacks` is called server to server and only accepts an API token; a JWT is refused with `401`,
+and an API token is refused with `401` on every other protected route. The advertiser manages its tokens with its JWT:
+
+| Method | Endpoint | Description | Success |
+|---|---|---|---|
+| POST | `/api/advertisers/me/api-tokens` | Create a token: `{ "name": "Shop prod", "lifetime": "THIRTY_DAYS" }` | 201 |
+| GET | `/api/advertisers/me/api-tokens` | List the advertiser's tokens (without their value) | 200 |
+| DELETE | `/api/advertisers/me/api-tokens/{id}` | Revoke a token | 204 |
+
+`lifetime` is `ONE_DAY`, `SEVEN_DAYS`, `THIRTY_DAYS`, `ONE_YEAR` or `NEVER`. The token (`afl_...`) is returned once, at creation,
+and stored only as a SHA-256 hash. Suspending the advertiser revokes all its API tokens permanently.
+
+#### Business rules
+
+- A postback is idempotent per advertiser and `orderId`: sending it again returns the existing conversion.
+- The click must be billable, at most 30 days old, and belong to an active participation.
+- `CPL` campaigns accept `INSCRIPTION`; `CPA_FIXED` and `CPA_PERCENT` accept `VENTE`; `CPC` accepts both and creates no commission on postback.
+- A commission reserves its amount from the campaign budget; rejecting the commission releases it. A click gets at most one commission. The campaign is paused when the remaining budget cannot pay the commission: for fixed models as soon as the remaining budget is below the payout, for `CPA_PERCENT` at 0 or on the first commission that does not fit.
+- Before the first reservation, the budget endpoint returns the campaign budget with nothing committed.
+- Postbacks are rate limited per advertiser (Bucket4j), 5 requests per minute by default. Override with the `POSTBACK_RATE_LIMIT_PER_MINUTE` environment variable.
+
 ## Database Migrations
 
 Flyway manages database schema changes.
@@ -479,6 +699,17 @@ src/
 └── main/
     ├── java/
     │   └── ma/affilatelink/
+    │       ├── affiliate/
+    │       │   ├── config/
+    │       │   ├── controllers/
+    │       │   ├── dto/
+    │       │   ├── entities/
+    │       │   ├── enums/
+    │       │   ├── listeners/
+    │       │   ├── repositories/
+    │       │   ├── services/
+    │       │   │   └── implementation/
+    │       │   └── util/
     │       ├── common/
     │       │   └── exceptions/
     │       ├── offer/

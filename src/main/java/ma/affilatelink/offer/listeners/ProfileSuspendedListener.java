@@ -4,7 +4,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import ma.affilatelink.offer.enums.CampaignStatus;
 import ma.affilatelink.offer.repositories.CampaignRepository;
-import ma.affilatelink.offer.services.PublisherNotificationService;
 import ma.affilatelink.profil.events.ProfileSuspended;
 import org.springframework.modulith.events.ApplicationModuleListener;
 import org.springframework.stereotype.Component;
@@ -15,7 +14,7 @@ import org.springframework.stereotype.Component;
 public class ProfileSuspendedListener {
 
     private final CampaignRepository campaignRepository;
-    private final PublisherNotificationService publisherNotificationService;
+    private final ma.affilatelink.offer.metrics.CampaignMetrics metrics;
 
     @ApplicationModuleListener
     public void on(ProfileSuspended event) {
@@ -42,13 +41,14 @@ public class ProfileSuspendedListener {
                 campaign -> campaign.setStatus(CampaignStatus.PAUSED)
         );
 
+        if (!activeCampaigns.isEmpty()) {
+            campaignRepository.saveAll(activeCampaigns);
+            metrics.pause("advertiser_suspendu", activeCampaigns.size());
+        }
+
         log.info(
                 "Paused {} campaigns for advertiser ID: {}",
                 activeCampaigns.size(),
-                advertiserId
-        );
-
-        publisherNotificationService.prepareSuspensionNotification(
                 advertiserId
         );
 

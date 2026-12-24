@@ -26,7 +26,7 @@ class CampaignController {
             @Valid @RequestBody CampaignCreateRequest request
     ) {
         CampaignResponse response =
-                campaignService.createCampaign(offerId, request);
+                campaignService.createCampaign(CurrentUser.id(), offerId, request);
 
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
@@ -38,7 +38,7 @@ class CampaignController {
         CampaignStatus campaignStatus = parseStatus(status);
 
         return ResponseEntity.ok(
-                campaignService.getCampaigns(campaignStatus)
+                campaignService.getCampaigns(CurrentUser.viewer(), campaignStatus)
         );
     }
 
@@ -48,6 +48,7 @@ class CampaignController {
             @Valid @RequestBody UpdateCampaignStatusRequest request
     ) {
         campaignService.updateCampaignStatus(
+                CurrentUser.id(),
                 campaignId,
                 request.status()
         );

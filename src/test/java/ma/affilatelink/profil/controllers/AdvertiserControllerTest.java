@@ -65,6 +65,7 @@ class AdvertiserControllerTest {
         String invalidRequest = """
                 {
                     "email": "advertiser@test.com",
+                    "password": "Password123",
                     "sector": "Retail",
                     "website": "https://first-company.com"
                 }
@@ -163,7 +164,8 @@ class AdvertiserControllerTest {
                 "advertiser@test.com",
                 "First Company",
                 "Retail",
-                "https://first-company.com"
+                "https://first-company.com",
+                "Passw0rd!"
         );
     }
 

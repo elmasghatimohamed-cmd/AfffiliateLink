@@ -6,7 +6,6 @@ import ma.affilatelink.offer.enums.CampaignStatus;
 import ma.affilatelink.offer.enums.PayoutModel;
 import ma.affilatelink.offer.repositories.CampaignRepository;
 import ma.affilatelink.offer.repositories.OfferRepository;
-import ma.affilatelink.offer.services.EmailService;
 import ma.affilatelink.profil.entities.Advertiser;
 import ma.affilatelink.profil.entities.Profile;
 import ma.affilatelink.profil.enums.ProfileStatus;
@@ -20,7 +19,6 @@ import org.springframework.modulith.test.EnableScenarios;
 import org.springframework.modulith.test.Scenario;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -30,11 +28,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 
 import static org.assertj.core.api.Assertions.assertThat;
-@SpringBootTest(properties = {
-        "MAIL_HOST=localhost",
-        "MAIL_USERNAME=test",
-        "MAIL_PASSWORD=test"
-})
+@SpringBootTest
 @Testcontainers
 @EnableScenarios
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
@@ -50,9 +44,6 @@ class ProfileSuspensionIntegrationTest {
         registry.add("spring.datasource.username", postgres::getUsername);
         registry.add("spring.datasource.password", postgres::getPassword);
     }
-
-    @MockitoBean
-    private EmailService emailService;
 
     @Autowired
     private AdvertiserRepository advertiserRepository;
@@ -78,7 +69,8 @@ class ProfileSuspensionIntegrationTest {
                         "Integration Test Company",
                         "TECH",
                         "https://example.com",
-                        "integration-test@example.com"
+                        "integration-test@example.com",
+                "$2a$10$testHashForUnitTestsOnly000000000000000000000000000000"
                 )
         );
 

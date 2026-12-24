@@ -7,11 +7,13 @@ import ma.affilatelink.offer.entities.Campaign;
 import ma.affilatelink.offer.enums.CampaignStatus;
 import ma.affilatelink.offer.enums.PayoutModel;
 import ma.affilatelink.offer.repositories.CampaignRepository;
-import ma.affilatelink.offer.services.EmailService;
 import ma.affilatelink.profil.entities.Advertiser;
 import ma.affilatelink.profil.enums.ProfileStatus;
 import ma.affilatelink.profil.repositories.AdvertiserRepository;
 import ma.affilatelink.profil.services.AdminService;
+import ma.affilatelink.security.token.access.AccessTokenService;
+import ma.affilatelink.profil.api.Role;
+import ma.affilatelink.profil.api.ProfileCredentials;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -20,7 +22,6 @@ import org.springframework.http.MediaType;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -37,11 +38,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest(properties = {
-        "MAIL_HOST=localhost",
-        "MAIL_USERNAME=test",
-        "MAIL_PASSWORD=test"
-})
+@SpringBootTest
 @AutoConfigureMockMvc
 @Testcontainers
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
@@ -73,8 +70,8 @@ class OfferCampaignLifecycleIntegrationTest {
     @Autowired
     private CampaignRepository campaignRepository;
 
-    @MockitoBean
-    private EmailService emailService;
+    @Autowired
+    private AccessTokenService accessTokenService;
 
     @Test
     void shouldPausePreviousActiveCampaignWhenAnotherCampaignIsActivated()
@@ -88,7 +85,8 @@ class OfferCampaignLifecycleIntegrationTest {
                         "Lifecycle Test Company",
                         "TECH",
                         "https://example.com",
-                        "lifecycle-" + uniqueId + "@example.com"
+                        "lifecycle-" + uniqueId + "@example.com",
+                "$2a$10$testHashForUnitTestsOnly000000000000000000000000000000"
                 )
         );
 
@@ -107,6 +105,7 @@ class OfferCampaignLifecycleIntegrationTest {
         );
 
         String offerResponse = mockMvc.perform(post("/api/offers")
+                        .header("Authorization", bearer(advertiserId))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(offerRequest)))
                 .andExpect(status().isCreated())
@@ -128,23 +127,25 @@ class OfferCampaignLifecycleIntegrationTest {
         );
 
         Long firstCampaignId = createCampaign(
+                advertiserId,
                 offerId,
                 firstCampaignRequest
         );
 
         Long secondCampaignId = createCampaign(
+                advertiserId,
                 offerId,
                 secondCampaignRequest
         );
 
         // Act: activate the first campaign.
-        updateCampaignStatus(firstCampaignId, CampaignStatus.ACTIVE);
+        updateCampaignStatus(advertiserId, firstCampaignId, CampaignStatus.ACTIVE);
 
         assertThat(findCampaign(firstCampaignId).getStatus())
                 .isEqualTo(CampaignStatus.ACTIVE);
 
         // Act: activate the second campaign.
-        updateCampaignStatus(secondCampaignId, CampaignStatus.ACTIVE);
+        updateCampaignStatus(advertiserId, secondCampaignId, CampaignStatus.ACTIVE);
 
         // Assert: the previous campaign is automatically paused.
         assertThat(findCampaign(firstCampaignId).getStatus())
@@ -166,12 +167,14 @@ class OfferCampaignLifecycleIntegrationTest {
     }
 
     private Long createCampaign(
+            Long advertiserId,
             Long offerId,
             CampaignCreateRequest request
     ) throws Exception {
 
         String response = mockMvc.perform(
                         post("/api/offres/{id}/campaigns", offerId)
+                                .header("Authorization", bearer(advertiserId))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(objectMapper.writeValueAsString(request))
                 )
@@ -184,6 +187,7 @@ class OfferCampaignLifecycleIntegrationTest {
     }
 
     private void updateCampaignStatus(
+            Long advertiserId,
             Long campaignId,
             CampaignStatus status
     ) throws Exception {
@@ -193,6 +197,7 @@ class OfferCampaignLifecycleIntegrationTest {
 
         mockMvc.perform(
                         patch("/api/campaigns/{id}/status", campaignId)
+                                .header("Authorization", bearer(advertiserId))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(objectMapper.writeValueAsString(request))
                 )
@@ -202,5 +207,11 @@ class OfferCampaignLifecycleIntegrationTest {
     private Campaign findCampaign(Long campaignId) {
         return campaignRepository.findById(campaignId)
                 .orElseThrow();
+    }
+
+    private String bearer(Long advertiserId) {
+        ProfileCredentials account = new ProfileCredentials(
+                advertiserId, "lifecycle@example.com", "unused", Role.ADVERTISER, true, 0);
+        return "Bearer " + accessTokenService.issue(account).value();
     }
 }
