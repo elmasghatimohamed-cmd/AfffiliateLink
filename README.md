@@ -742,3 +742,6 @@ src/
 ## License
 
 This project is developed as part of an educational software engineering project.
+## Production
+
+Application: https://affiliatelink.duckdns.org
