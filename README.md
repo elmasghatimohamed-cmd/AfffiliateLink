@@ -179,6 +179,7 @@ Get-Content .env | Where-Object { $_ -match '^\s*[^#].*=' } | ForEach-Object {
 | `LOG_MAX_FILE_SIZE`, `LOG_MAX_HISTORY` | Log rotation | `10MB`, `30` |
 | `OTLP_ENDPOINT` | Base URL of the OTLP collector, without `/v1/...` | required in prod |
 | `TRACING_SAMPLING` | Trace sampling probability (0.0 to 1.0) | `1.0` in dev, required in prod |
+| `ACCESS_TOKEN_TTL` | Lifetime of the access token | `15m` |
 
 ### Profiles
 
@@ -739,9 +740,69 @@ src/
             └── migration/
 ```
 
-## License
+## Run with the published image
 
-This project is developed as part of an educational software engineering project.
+No JDK needed, only Git and Docker.
+
+```bash
+git clone https://github.com/elmasghatimohamed-cmd/AfffiliateLink.git
+cd AfffiliateLink
+cp .env.example .env
+```
+
+Fill in `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `JWT_SECRET`,
+`IP_HASH_SECRET`, `ADMIN_EMAIL` and `ADMIN_PASSWORD`, add the line
+`APP_TAG=latest`, then:
+
+```bash
+docker compose -f compose.prod.yaml up -d postgres lgtm app
+```
+
+The API is available on http://localhost:8080.
+
 ## Production
 
 Application: https://affiliatelink.duckdns.org
+
+`compose.prod.yaml` runs the application, PostgreSQL, Grafana and Nginx.
+Only Nginx is public (ports 80 and 443). The application and Grafana are bound
+to 127.0.0.1, and PostgreSQL is not published.
+
+### HTTPS
+
+Nginx redirects HTTP to HTTPS with a Let's Encrypt certificate. Renewal:
+
+```bash
+docker compose -f compose.prod.yaml run --rm certbot renew
+docker compose -f compose.prod.yaml exec nginx nginx -s reload
+```
+
+For another domain, update `nginx/default.conf`. Nginx does not start without
+a certificate: serve HTTP only for the first request, then enable HTTPS.
+
+## CI/CD
+
+The `Jenkinsfile` defines a multibranch pipeline.
+
+| Stage | Branches |
+|---|---|
+| Build, tests and JaCoCo report | All |
+| Docker image pushed with tag `<build>-<commit>` | All |
+| Push of the `latest` tag | `main` |
+| Deployment with `deploy.sh` | `main` |
+| Smoke test on `/actuator/health` | `main` |
+
+A failing test stops the pipeline.
+
+### Rollback
+
+`deploy.sh` returns to the previous version by itself if the health check
+fails. To roll back manually, on the server, from the project folder:
+
+```bash
+sudo -u deploy ./deploy.sh rollback
+```
+
+## License
+
+This project is developed as part of an educational software engineering project.
